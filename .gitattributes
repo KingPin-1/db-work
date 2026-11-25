@@ -1,0 +1,3 @@
+# Unix line endings on every checkout, Windows included: bash cannot run the
+# scripts with CRLF, and the release files are built from LF on Linux.
+* text=auto eol=lf
