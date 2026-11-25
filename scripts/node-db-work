@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the 2.0.1 reference CLI in place. It writes only to DB_WORK_HOME, never into its repo.
+exec "${NODE:-node}" /home/athar/Projects/db-work/bin/db-work.js "$@"

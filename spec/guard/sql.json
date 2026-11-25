@@ -1,0 +1,1593 @@
+[
+ {
+  "sql": "SELECT 1",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "select id, message from public.events order by id",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT count(*) FROM public.events;",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "WITH t AS (SELECT id FROM public.events) SELECT id FROM t",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE message = 'drop table x; delete'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id AS \"delete\" FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events -- delete everything\n",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT /* insert into x */ 1",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT /* nested /* comment */ still delete */ 1",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT $$update$$",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT $tag$ delete $tag$",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT E'it\\'s'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 'it''s'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT coalesce(NULL, 1), nullif(1, 2), greatest(1, 2), least(1, 2)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT pg_catalog.lower('A')",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT lower (message) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT count(*) FILTER (WHERE id > 0) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT row_number() OVER (ORDER BY id) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE id IN (1, 2)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT EXISTS (SELECT 1 FROM public.events)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT CASE WHEN id > 1 THEN 'a' ELSE 'b' END FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id::text, CAST(id AS bigint) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT jsonb_build_object('a', 1) -> 'a', '{\"a\":1}'::jsonb ->> 'a'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT '[1,2]'::jsonb @> '[1]'::jsonb, '[1]'::jsonb <@ '[1,2]'::jsonb, '{\"a\":1}'::jsonb ?| array['a'], '{\"a\":1}'::jsonb ?& array['a']",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT '{\"a\":{\"b\":1}}'::jsonb #> '{a,b}', '{\"a\":{\"b\":1}}'::jsonb #>> '{a,b}'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 'abc' ~* 'B', 'abc' !~ 'x', 'abc' !~* 'x', 'abc' ~ 'a'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 'a' || 'b', 2 ^ 3, 5 % 2, 1 <> 2, 1 != 2, 1 <= 2, 2 >= 1",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT date_trunc('day', now()), now() - interval '1 day'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e LEFT JOIN LATERAL (SELECT 1 AS x) l ON true",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e JOIN public.paging p USING (id)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e JOIN public.paging p ON (p.id = e.id)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT array_agg(id ORDER BY id) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE id = ANY (ARRAY[1,2])",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 WHERE 1 = ALL (SELECT 1)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 WHERE 1 = SOME (SELECT 1)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT DISTINCT ON (id) id FROM public.events ORDER BY id",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY ROLLUP (id)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY CUBE (id)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE id BETWEEN 1 AND 2",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 UNION SELECT 2",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 UNION ALL (SELECT 2)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 INTERSECT SELECT 1",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 EXCEPT SELECT 2",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT extract(epoch from now())",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT substring('abc' from 1 for 2)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT position('b' in 'abc')",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT trim(both 'x' from 'xax')",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT current_setting('search_path'), current_database(), current_user, version()",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT pg_typeof(1), pg_size_pretty(1024::bigint)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT generate_series(1, 3)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 AS \"x\"\"y\"",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT U&'\\0041'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT B'101', X'1F'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1e10, .5, 1., 3.25e-2",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events ORDER BY id LIMIT 1 OFFSET 0",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events ORDER BY id FETCH FIRST 1 ROWS ONLY",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT (1), (SELECT 1), NOT (true), true AND (false), true OR (false)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT x FROM (SELECT 1 AS x) AS s WHERE x IN (1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "exec": true,
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT * FROM public.events WHERE message LIKE 'fix%'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT to_char(now(), 'YYYY'), make_date(2026, 1, 2), age(now())",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT string_agg(message, ',') FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT pg_catalog.count(*) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events\tORDER\nBY\rid",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 FOR",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "SELECT a[1] FROM (SELECT ARRAY[1,2] AS a) s",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "exec": true,
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT '{1,2}'::int[]",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 /* a */ /* b */",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 -- trailing comment without newline",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT $1::int",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "SELECT * FROM public.events e WHERE e.id IN (SELECT event_id FROM public.event_notes)",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "SELECT jsonb_array_elements('[1,2]'::jsonb)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "WITH a AS (SELECT 1 AS x), b AS (SELECT x FROM a) SELECT x FROM b",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT has_table_privilege('public.events', 'SELECT')",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT column1 FROM (VALUES (1), (2)) AS v",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE (id > 0)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM (SELECT id FROM public.events) s",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e JOIN (SELECT 1 AS id) s ON s.id = e.id",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e LEFT JOIN (SELECT 1 AS id) s ON s.id = e.id",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e INNER JOIN (SELECT 1 AS id) s ON s.id = e.id",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e CROSS JOIN (SELECT 1 AS id) s",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e NATURAL JOIN (SELECT 1 AS id) s",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e LEFT OUTER JOIN (SELECT 1 AS id) s ON true",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT s.id FROM (SELECT 1 AS id) s JOIN (SELECT 1 AS id) t ON s.id = t.id",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events AS e FULL JOIN (SELECT 1 AS id) s ON true",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE id BETWEEN (1) AND (2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events ORDER BY (id)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY (id)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT row_number() OVER (PARTITION BY (id % 2) ORDER BY id) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events LIMIT (1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events OFFSET (0)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT ARRAY(SELECT id FROM public.events)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT ROW(1, 2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "WITH t AS MATERIALIZED (SELECT 1 AS x) SELECT x FROM t",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "WITH t AS NOT MATERIALIZED (SELECT 1 AS x) SELECT x FROM t",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY GROUPING SETS ((id), ())",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "(SELECT 1) UNION (SELECT 2)",
+  "v2": "SQL_REJECTED",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "(SELECT 1)",
+  "v2": "SQL_REJECTED",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "((SELECT 1))",
+  "v2": "SQL_REJECTED",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "(WITH t AS (SELECT 1 AS x) SELECT x FROM t)",
+  "v2": "SQL_REJECTED",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 UNION (SELECT 2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 EXCEPT (SELECT 2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 INTERSECT (SELECT 1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY id) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY id) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT mode() WITHIN GROUP (ORDER BY id) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events e WHERE EXISTS (SELECT 1) AND (e.id > 0)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT by(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT sets(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT materialized(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT join(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT group(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1, join(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT x FROM public.events, join(1) j",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 + by(2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT (join(1))",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT id FROM public.events ORDER BY id, by(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 AS sets, sets(2)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT within(1)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT grouping(1)",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "DELETE FROM public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "INSERT INTO public.events VALUES (3, 'x')",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "UPDATE public.events SET message = 'x'",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "MERGE INTO public.events USING public.paging ON true WHEN MATCHED THEN DELETE",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "CREATE TABLE x(id int)",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "DROP TABLE public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "TRUNCATE public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "GRANT SELECT ON public.events TO public",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "REVOKE ALL ON public.events FROM public",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "ALTER TABLE public.events ADD COLUMN x int",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "VACUUM",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "ANALYZE public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "COPY public.events TO STDOUT",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "COPY (SELECT 1) TO PROGRAM 'id'",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "CALL do_something()",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "DO $$ BEGIN END $$",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "BEGIN",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "COMMIT",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "ROLLBACK",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SET search_path = public",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "RESET ALL",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SHOW search_path",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "LISTEN x",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "NOTIFY x",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "LOCK public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "REFRESH MATERIALIZED VIEW x",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "CHECKPOINT",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "DISCARD ALL",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "PREPARE p AS SELECT 1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "EXECUTE p",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "DEALLOCATE p",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "EXPLAIN ANALYZE SELECT 1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "VALUES (1)",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "TABLE public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "\\! id",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "  ",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "-- only a comment",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "/* only */",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "\"select\" 1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 1; SELECT 2",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 1;;",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 1; DELETE FROM public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": ";SELECT 1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "WITH d AS (DELETE FROM public.events RETURNING *) SELECT * FROM d",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "WITH u AS (UPDATE public.events SET message = 'x' RETURNING id) SELECT id FROM u",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "WITH i AS (INSERT INTO public.events VALUES (9, 'x') RETURNING id) SELECT id FROM i",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * INTO newtable FROM public.events",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events FOR UPDATE",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events FOR SHARE",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events FOR NO KEY UPDATE",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events FOR KEY SHARE",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events FOR UPDATE SKIP LOCKED",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT * FROM public.events TABLESAMPLE SYSTEM (10)",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 1 OPERATOR(pg_catalog.+) 2",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT set_config('a', 'b', false)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT nextval('s')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT setval('s', 1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT currval('s')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_read_file('/etc/passwd')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_read_binary_file('x')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_ls_dir('.')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_stat_file('x')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_sleep(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT lo_import('/etc/passwd')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT lo_export(1, '/tmp/x')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT dblink('x', 'y')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_terminate_backend(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_cancel_backend(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_advisory_lock(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_reload_conf()",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT txid_current()",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT query_to_xml('select 1', true, true, '')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_logical_emit_message(true, 'x', 'y')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT unknown_fn(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT overlay('abc' placing 'x' from 1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT public.myfunc()",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_catalog.pg_sleep(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT x.pg_catalog.lower('a')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT \"lower\"('A')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT \"pg_catalog\".lower('a')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_sleep (1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_sleep/**/(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT pg_sleep\n(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT PG_SLEEP(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT x FROM generate_series(1, 3) AS g(x)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "WITH seed(id) AS (SELECT 1) SELECT id FROM seed",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 FROM public.events WHERE id = (1",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 1)",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT ((1)",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT 'unclosed",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT \"unclosed",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT /* unclosed",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT $$unclosed",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT $a$ x $b$",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT 1 # 2",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT @ 1",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT {1}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT `x`",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT ключ FROM t",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT 1 \\g",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT $é$ x $é$",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT 1 ! 2",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT E'\\'' , pg_sleep(1) --'",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 --\r, pg_read_file('x')",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 --\r; DELETE FROM public.events",
+  "v2": "ok",
+  "v3": "SQL_REJECTED",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 --\r, 2",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT E'x'\n'\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT E'x'\n  -- c\n'\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT E'x' -- c\n'\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT E'x'\r'\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT E'x'\n'\\' ' , 2 --'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT E'x' '\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "SELECT 'x'\n'\\' , pg_sleep(1) --'",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT E'x' /* c */\n'\\' ' , pg_sleep(1) --'",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "sql": "SELECT 'a'\n'b'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT E'a\\n'\n'b\\n'",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1\u0000",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT"
+ },
+ {
+  "sql": "SELECT '\u0000'",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 -- \u0000\n",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 /* \u0000 */",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT label FROM public.paging",
+  "v2": "SQL_REJECTED",
+  "v3": "SQL_REJECTED"
+ },
+ {
+  "sql": "SELECT \"label\" AS l FROM (SELECT 1 AS \"label\") s",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT filter(1)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT over(1)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 + rollup(2)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT cube(1)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT x FROM public.events GROUP BY id HAVING cube(1) > 0",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY coalesce(id, cube(1))",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY (rollup(id))",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY id ORDER BY cube(id)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT (SELECT 1 FROM public.events GROUP BY id) WHERE cube(1)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY ROLLUP (id)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id, message FROM public.events GROUP BY id, CUBE (message)",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY GROUPING SETS (ROLLUP (id), ())",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "exec": true,
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT id, message FROM public.events GROUP BY GROUPING SETS ((id), CUBE (message))",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "exec": true,
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT count(*) FILTER (WHERE id > 0) OVER (ORDER BY id) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "WITH t AS (SELECT id FROM public.events GROUP BY ROLLUP (id)) SELECT id FROM t",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT lower ('A')",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT 1 ",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT﻿1",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "1"
+ },
+ {
+  "sql": "SELECT ' ' AS \"x y\"",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT 1 --   comment",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT NOT materialized(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 ORDER BY join('x')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT now() AT TIME ZONE join('x')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT id FROM public.events WHERE message LIKE 'x' ESCAPE join('a')",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT id FROM public.events ORDER BY id FETCH FIRST join(1) ROWS ONLY",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 WHERE 1 BETWEEN join(0) AND 2",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT DISTINCT ON (id) over(1) FROM public.events",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT DISTINCT ON (id) filter(1) FROM public.events",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT DISTINCT ON (id) join(1) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT (1) over(2)",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT id FROM public.events GROUP BY ARRAY[1, cube(1)]",
+  "v2": "ok",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT 1 WHERE (true) join(1)",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "UNSUPPORTED_FUNCTION"
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e JOIN public.paging p USING (id) JOIN (SELECT 1 AS id) s ON s.id = e.id",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT e.id FROM public.events e JOIN public.paging p ON (p.id = e.id) JOIN (SELECT 1 AS id) s ON true",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT g FROM generate_series(1, 2) g JOIN (SELECT 1 AS x) s ON true",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT s.x FROM (SELECT 1 AS x) s JOIN (SELECT 1 AS y) t ON true",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ },
+ {
+  "sql": "SELECT string_agg(message, ',') FILTER (WHERE id > 0) OVER (ORDER BY id) FROM public.events",
+  "v2": "ok",
+  "v3": "ok",
+  "exec": true
+ },
+ {
+  "sql": "SELECT count(*) OVER (PARTITION BY (id % 2)) FROM public.events",
+  "v2": "UNSUPPORTED_FUNCTION",
+  "v3": "ok",
+  "differs": "1",
+  "exec": true
+ }
+]

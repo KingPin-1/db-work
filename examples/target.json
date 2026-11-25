@@ -1,0 +1,1 @@
+{"alias":"shop:beta","engine":"postgres","database":"shop","environment":"beta","uri_env":"SHOP_BETA_URI"}

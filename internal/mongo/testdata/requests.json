@@ -1,0 +1,99 @@
+[
+ {
+  "text": "{\"filter\":{\"a\":1},\"sort\":{\"a\":-1,\"b\":{\"$meta\":\"textScore\"}},\"pagesize\":5,\"page_no\":3}",
+  "ok": {
+   "Pagesize": 5,
+   "PageNo": 3,
+   "Offset": 10,
+   "Sort": "{\"a\":{\"$numberInt\":\"-1\"},\"b\":{\"$meta\":\"textScore\"}}"
+  }
+ },
+ {
+  "text": "{\"sort\":{\"a\":\"1\"}}",
+  "ok": {
+   "Pagesize": 20,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": "{\"a\":{\"$numberInt\":\"1\"}}"
+  }
+ },
+ {
+  "text": "{\"sort\":{\"a\":{\"$numberLong\":\"-1\"}}}",
+  "ok": {
+   "Pagesize": 20,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": "{\"a\":{\"$numberInt\":\"-1\"}}"
+  }
+ },
+ {
+  "text": "{\"sort\":{\"a\":1.0}}",
+  "ok": {
+   "Pagesize": 20,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": "{\"a\":{\"$numberInt\":\"1\"}}"
+  }
+ },
+ {
+  "text": "{\"sort\":{\"a\":true}}",
+  "ok": {
+   "Pagesize": 20,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": "{\"a\":{\"$numberInt\":\"1\"}}"
+  }
+ },
+ {
+  "text": "{\"sort\":{\"a\":{\"$meta\":\"textScore\",\"x\":1}}}",
+  "error": "INVALID_INPUT",
+  "message": "sort expression has unsupported keys. Allowed: $meta."
+ },
+ {
+  "text": "{\"pagesize\":{\"$numberInt\":\"5\"}}",
+  "ok": {
+   "Pagesize": 5,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": null
+  }
+ },
+ {
+  "text": "{\"pagesize\":{\"$numberDouble\":\"5.5\"}}",
+  "error": "INVALID_INPUT",
+  "message": "pagesize must be an integer from 1 to 200."
+ },
+ {
+  "text": "{\"pagesize\":\"7\"}",
+  "ok": {
+   "Pagesize": 7,
+   "PageNo": 1,
+   "Offset": 0,
+   "Sort": null
+  }
+ },
+ {
+  "text": "{\"page_no\":{\"$numberLong\":\"2\"}}",
+  "ok": {
+   "Pagesize": 20,
+   "PageNo": 2,
+   "Offset": 20,
+   "Sort": null
+  }
+ },
+ {
+  "text": "{\"projection\":null}",
+  "error": "INVALID_INPUT",
+  "message": "projection must be an object."
+ },
+ {
+  "text": "{\"filter\":null}",
+  "error": "INVALID_INPUT",
+  "message": "filter must be an object."
+ },
+ {
+  "text": "{\"sort\":null}",
+  "error": "INVALID_INPUT",
+  "message": "sort must be an object."
+ }
+]

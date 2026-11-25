@@ -1,0 +1,545 @@
+[
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$where\":\"sleep(100)\"}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"a\":{\"$where\":\"x\"}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$and\":[{\"$where\":\"x\"}]}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$expr\":{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$expr\":{\"$eq\":[1,{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}}]}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"projection\":{\"x\":{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"sort\":{\"$where\":1}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$expr\":{\"$accumulator\":{\"init\":\"function(){}\",\"accumulate\":\"function(){}\",\"accumulateArgs\":[],\"merge\":\"function(){}\",\"lang\":\"js\"}}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"x\":{\"$elemMatch\":{\"$where\":\"x\"}}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$or\":[{\"a\":1},{\"b\":{\"$nor\":[{\"$where\":\"x\"}]}}]}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$out\":\"x\"}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$merge\":\"x\"}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"x\":{\"$code\":\"function(){}\"}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "BSON Code is forbidden."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"x\":{\"$code\":\"f\",\"$scope\":{}}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "BSON Code is forbidden."
+ },
+ {
+  "command": "find",
+  "input": "{\"projection\":{\"x\":{\"$code\":\"f\"}}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "BSON Code is forbidden."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"x\":{\"$codeWithScope\":{\"code\":\"f\"}}}}",
+  "v2": "DATABASE_ERROR",
+  "v3": "INVALID_INPUT",
+  "differs": "step4"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$out\":\"x\"}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$merge\":{\"into\":\"x\"}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$lookup\":{\"from\":\"x\",\"pipeline\":[{\"$out\":\"y\"}],\"as\":\"z\"}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$facet\":{\"a\":[{\"$merge\":{\"into\":\"x\"}}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$unionWith\":{\"coll\":\"x\",\"pipeline\":[{\"$out\":\"y\"}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$currentOp\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$collStats\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$indexStats\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$listSessions\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$planCacheStats\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$changeStream\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$listLocalSessions\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{},\"$limit\":1}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{}},{\"$lookup\":{\"from\":\"x\",\"as\":\"y\",\"pipeline\":[{\"$lookup\":{\"from\":\"z\",\"as\":\"w\",\"pipeline\":[{\"$merge\":\"q\"}]}}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$facet\":{\"a\":[{\"$facet\":{\"b\":[{\"$out\":\"x\"}]}}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[\"$match\"]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"match\":{}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{\"$where\":\"x\"}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$project\":{\"x\":{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$group\":{\"_id\":null,\"x\":{\"$accumulator\":{\"init\":\"function(){}\",\"accumulate\":\"function(){}\",\"accumulateArgs\":[],\"merge\":\"function(){}\",\"lang\":\"js\"}}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$facet\":{\"a\":[{\"$match\":{\"$expr\":{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}}}}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$lookup\":{\"from\":\"x\",\"let\":{},\"pipeline\":[{\"$match\":{\"$expr\":{\"$where\":1}}}],\"as\":\"z\"}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{\"a\":{\"b\":{\"c\":{\"$where\":\"x\"}}}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$setWindowFields\":{\"output\":{\"x\":{\"$accumulator\":{\"init\":\"function(){}\",\"accumulate\":\"function(){}\",\"accumulateArgs\":[],\"merge\":\"function(){}\",\"lang\":\"js\"}}}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$addFields\":{\"x\":{\"$literal\":{\"$where\":1}}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$unionWith\":{\"coll\":\"x\",\"pipeline\":[{\"$match\":{\"$where\":\"x\"}}]}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$graphLookup\":{\"from\":\"x\",\"startWith\":{\"$function\":{\"body\":\"function(){return 1}\",\"args\":[],\"lang\":\"js\"}},\"connectFromField\":\"a\",\"connectToField\":\"b\",\"as\":\"c\"}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$replaceWith\":{\"$function\":{}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[],\"$out\":\"x\"}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "request has unsupported keys. Allowed: pipeline, pagesize, page_no."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{\"x\":{\"$code\":\"f\"}}}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "BSON Code is forbidden."
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":\"x\"}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "pipeline must be an array."
+ },
+ {
+  "command": "count",
+  "input": "{\"$where\":\"x\"}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "count",
+  "input": "{\"a\":{\"$in\":[{\"$function\":{}}]}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "count",
+  "input": "[]",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo filter must be a plain EJSON document."
+ },
+ {
+  "command": "explain",
+  "input": "{\"filter\":{\"$where\":\"x\"}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator."
+ },
+ {
+  "command": "explain",
+  "input": "{\"pipeline\":[{\"$out\":\"x\"}]}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "Unknown or unsafe aggregation stage."
+ },
+ {
+  "command": "explain",
+  "input": "{\"pipeline\":[{\"$match\":{}}],\"filter\":{}}",
+  "v2": "INVALID_INPUT",
+  "v3": "INVALID_INPUT",
+  "message": "request has unsupported keys. Allowed: pipeline, pagesize, page_no."
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"id\":1},\"projection\":{\"_id\":0,\"message\":1}}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"message\":{\"$regex\":\"fix\",\"$options\":\"i\"}},\"projection\":{\"_id\":0,\"id\":1}}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"$expr\":{\"$gt\":[\"$id\",0]}},\"sort\":{\"id\":-1},\"pagesize\":1,\"page_no\":2}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"id\":{\"$in\":[1,2]},\"message\":{\"$exists\":true}},\"projection\":{\"where\":\"$message\"}}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "find",
+  "input": "{}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$match\":{\"id\":{\"$gte\":1}}},{\"$project\":{\"_id\":0,\"id\":1}},{\"$sort\":{\"id\":1}},{\"$skip\":0},{\"$limit\":5}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$group\":{\"_id\":null,\"n\":{\"$sum\":1}}},{\"$addFields\":{\"x\":1}},{\"$set\":{\"y\":2}},{\"$unset\":\"x\"}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$count\":\"n\"}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$project\":{\"a\":[1,2]}},{\"$unwind\":\"$a\"},{\"$replaceRoot\":{\"newRoot\":{\"a\":\"$a\"}}},{\"$replaceWith\":{\"b\":\"$a\"}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$sample\":{\"size\":1}},{\"$project\":{\"_id\":0,\"id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$sortByCount\":\"$message\"}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$bucket\":{\"groupBy\":\"$id\",\"boundaries\":[0,5,10],\"default\":\"other\"}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$bucketAuto\":{\"groupBy\":\"$id\",\"buckets\":2}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$facet\":{\"a\":[{\"$count\":\"n\"}],\"b\":[{\"$limit\":1},{\"$project\":{\"_id\":0,\"id\":1}}]}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$lookup\":{\"from\":\"paging\",\"let\":{\"i\":\"$id\"},\"pipeline\":[{\"$match\":{\"$expr\":{\"$eq\":[\"$_id\",\"$$i\"]}}}],\"as\":\"p\"}},{\"$project\":{\"_id\":0,\"p\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$graphLookup\":{\"from\":\"events\",\"startWith\":\"$id\",\"connectFromField\":\"id\",\"connectToField\":\"id\",\"as\":\"g\",\"maxDepth\":0}},{\"$project\":{\"_id\":0,\"g.id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$unionWith\":{\"coll\":\"events\",\"pipeline\":[{\"$limit\":1}]}},{\"$project\":{\"_id\":0,\"id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$redact\":\"$$KEEP\"},{\"$project\":{\"_id\":0,\"id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$setWindowFields\":{\"sortBy\":{\"id\":1},\"output\":{\"r\":{\"$rank\":{}}}}},{\"$project\":{\"_id\":0,\"r\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "aggregate",
+  "input": "{\"pipeline\":[{\"$densify\":{\"field\":\"id\",\"range\":{\"step\":1,\"bounds\":\"full\"}}},{\"$fill\":{\"output\":{\"message\":{\"value\":\"gap\"}}}},{\"$project\":{\"_id\":0,\"id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "count",
+  "input": "{}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "count",
+  "input": "{\"id\":{\"$gt\":0}}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "explain",
+  "input": "{\"filter\":{\"id\":1}}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "explain",
+  "input": "{\"pipeline\":[{\"$match\":{\"id\":1}}]}",
+  "v2": "ok",
+  "v3": "ok"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"a\":{\"$ref\":\"c\",\"$id\":{\"$where\":\"sleep(1)\"}}}}",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "message": "Mongo input contains a forbidden executable or write operator.",
+  "differs": "guard-dbref"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"a\":{\"$ref\":\"c\",\"$id\":{\"x\":{\"$code\":\"f\"}}}}}",
+  "v2": "ok",
+  "v3": "INVALID_INPUT",
+  "differs": "guard-dbref"
+ },
+ {
+  "command": "find",
+  "input": "{\"filter\":{\"a\":{\"$ref\":\"c\",\"$id\":1}},\"projection\":{\"_id\":0,\"id\":1}}",
+  "v2": "ok",
+  "v3": "ok"
+ }
+]

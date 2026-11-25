@@ -1,0 +1,77 @@
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...
+      - run: CGO_ENABLED=0 go build -trimpath -o dist/db-work ./cmd/db-work
+      - run: scripts/npm-pack.sh && python3 scripts/npm_test.py
+      # Throwaway databases on 127.0.0.1, removed when the job ends.
+      - run: scripts/fixtures.sh env DB_WORK_BIN=dist/db-work go test -tags blackbox -count=1 ./blackbox
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go build -trimpath -o dist/db-work.exe ./cmd/db-work
+      # Install, upgrade in place and uninstall with install.ps1 in a throwaway profile folder.
+      - shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'appdata'
+          $env:DB_WORK_HOME = Join-Path $env:RUNNER_TEMP 'dbw-home'
+          $env:DB_WORK_PORT = '18555'
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg\db-work'
+          New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $pkg | Out-Null
+          Copy-Item dist/db-work.exe, packaging/install.ps1 $pkg
+          $installer = Join-Path $pkg 'install.ps1'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+          if ($LASTEXITCODE) { throw 'install failed' }
+          $shim = Join-Path $env:LOCALAPPDATA 'db-work\bin\db-work.cmd'
+          $first = (& $shim status --json | ConvertFrom-Json).rows[0]
+          if ($first.version -ne '3.0.0') { throw "wrong version $($first.version)" }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+          if ($LASTEXITCODE) { throw 'upgrade failed' }
+          $second = (& $shim status --json | ConvertFrom-Json).rows[0]
+          if ($second.pid -eq $first.pid) { throw 'upgrade kept the old service' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -Uninstall
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'db-work')) { throw 'uninstall left files behind' }
+      # npm package: reinstalling while the service runs must work (the reason the launcher runs a copy).
+      - shell: bash
+        run: scripts/npm-pack.sh
+      - shell: pwsh
+        run: |
+          $name = (Get-Content npm/NAME).Trim()
+          $file = $name.TrimStart('@').Replace('/', '-')
+          $prefix = Join-Path $env:RUNNER_TEMP 'npm-prefix'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'npm-appdata'
+          $env:DB_WORK_HOME = Join-Path $env:RUNNER_TEMP 'npm-home'
+          $env:DB_WORK_PORT = '18556'
+          function Install-Package {
+            npm install -g --prefix $prefix --offline --omit=optional --no-audit --no-fund "dist/npm/$file-3.0.0.tgz"
+            if ($LASTEXITCODE) { throw 'npm install failed' }
+            $target = Join-Path $prefix "node_modules/$name/node_modules/$name-win32-x64"
+            New-Item -ItemType Directory -Force $target | Out-Null
+            tar -xzf "dist/npm/$file-3.0.0-win32-x64.tgz" -C $target --strip-components=1
+          }
+          Install-Package
+          $cli = Join-Path $prefix 'db-work.cmd'
+          $first = (& $cli status --json | ConvertFrom-Json).rows[0]
+          if ($first.version -ne '3.0.0') { throw "wrong version $($first.version)" }
+          Install-Package
+          $again = (& $cli status --json | ConvertFrom-Json).rows[0]
+          if ($again.pid -ne $first.pid) { throw 'reinstall restarted the service' }
+          & $cli stop --json

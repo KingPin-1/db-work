@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>db-work</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+<div class="wrap">
+  <header class="top">
+    <span class="mark">db-work</span>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-go="connections">Connections</button>
+      <button role="tab" data-go="activity">Activity</button>
+      <button role="tab" data-go="agent">Use with an agent</button>
+    </nav>
+    <span class="svc" id="svc"><span class="dot" aria-hidden="true"></span><span id="svcText">Running</span></span>
+    <button class="icon-btn" id="theme" aria-label="Switch light or dark theme" title="Switch theme">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </header>
+
+  <section class="page" id="connections">
+    <div class="head">
+      <div><h1>Connections</h1><div class="sub" id="connSub"></div></div>
+      <span class="spacer"></span>
+      <button class="btn" id="importBtn">Import</button>
+      <button class="btn" id="exportBtn">Export</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden />
+      <button class="btn primary" id="addBtn">Add connection</button>
+    </div>
+    <div class="error-banner" id="banner" role="alert" hidden></div>
+    <div class="summary" id="summary"></div>
+    <div class="toolbar">
+      <div class="searchwrap"><input class="search" id="q" placeholder="Filter by alias or database" aria-label="Filter connections" /><kbd>/</kbd></div>
+      <div class="seg" id="envSeg" role="group" aria-label="Environment"></div>
+      <select class="pick" id="engine" aria-label="Engine"><option value="">All engines</option><option>mongo</option><option>postgres</option></select>
+      <button class="btn primary" id="testAll"></button>
+    </div>
+    <div class="progress" id="progress" aria-live="polite"></div>
+    <div class="card groups" id="groups"></div>
+  </section>
+
+  <section class="page" id="activity" hidden>
+    <div class="head">
+      <div><h1>Activity</h1><div class="sub">Every CLI, agent and dashboard call on this computer. Queries and results are not stored, and history older than 90 days is deleted automatically. Changes compare with the previous period of the same length.</div></div>
+    </div>
+    <div class="filters">
+      <div class="seg" id="rangeSeg" role="group" aria-label="Time range"></div>
+      <select class="pick" id="fTarget" aria-label="Target"><option value="">All targets</option></select>
+      <select class="pick" id="fCommand" aria-label="Command"><option value="">All commands</option><option>find</option><option>aggregate</option><option>sql</option><option>count</option><option>inspect</option><option>explain</option><option>list</option><option>doctor</option><option>targets</option></select>
+      <span class="spacer"></span>
+      <button class="btn small" id="refresh">Refresh</button>
+      <button class="btn small" id="clear">Clear history</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <div class="card chart"><div class="ctl"><h2>Calls</h2><button class="link" data-table="calls">Show data</button></div><div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Succeeded</span><span><i class="sw" style="background:var(--critical)"></i>Failed</span></div><div id="callsChart"></div><div class="datatable" id="callsTable" hidden></div></div>
+      <div class="card chart"><div class="ctl"><h2>Latency</h2><button class="link" data-table="lat">Show data</button></div><div class="legend"><span><i class="lk" style="background:var(--s2)"></i>95th percentile</span><span><i class="lk" style="background:var(--s1)"></i>Median</span></div><div id="latChart"></div><div class="datatable" id="latTable" hidden></div></div>
+    </div>
+    <div class="charts">
+      <div class="card chart"><div class="ctl"><h2>Busiest targets</h2></div><div class="hb" id="busy"></div></div>
+      <div class="card chart"><div class="ctl"><h2>Commands</h2></div><div class="segbar" id="mix"></div><div class="legend" id="mixLegend" style="flex-wrap:wrap"></div>
+        <div class="ctl" style="margin-top:14px"><h2>Errors</h2><span class="muted" style="font-size:12px" id="errSub"></span></div><table id="errors"></table></div>
+    </div>
+    <div class="card chart"><div class="ctl"><h2>Recent calls</h2><span class="muted" style="font-size:12px">Calls slower than the 95th percentile are tagged</span></div><div style="overflow:auto"><table id="recent"></table></div></div>
+  </section>
+
+  <section class="page" id="agent" hidden>
+    <div class="head"><div><h1>Use with an agent</h1><div class="sub">db-work lets an AI coding agent look things up in your databases. It can only read, and every call it makes appears under Activity.</div></div></div>
+    <div class="guide">
+      <div class="card">
+        <h2>1. Add db-work to your agent's instructions</h2>
+        <p>Do this once. Paste the block into your agent's global instructions, and every new session uses db-work for database questions.</p>
+        <div class="prompt" id="promptText"><span id="snippet">Loading…</span><button class="btn small" data-copy="promptText">Copy</button></div>
+        <table style="margin-top:10px">
+          <tr><th>Agent</th><th>Paste it into</th></tr>
+          <tr><td>Claude Code</td><td><code>~/.claude/CLAUDE.md</code></td></tr>
+          <tr><td>Codex</td><td><code>~/.codex/AGENTS.md</code></td></tr>
+          <tr><td>Gemini CLI</td><td><code>~/.gemini/GEMINI.md</code></td></tr>
+          <tr><td>Cursor</td><td>Settings → Rules → User Rules</td></tr>
+        </table>
+        <p style="margin-top:8px">Create the file if it doesn't exist, and add the block at the end. To use it in one repository only, put it in that repository's <code>AGENTS.md</code> or <code>CLAUDE.md</code>. An agent can do this for you: ask it to follow <code>db-work guide agents</code>.</p>
+      </div>
+      <div class="card">
+        <h2>2. Ask with DBWORK</h2>
+        <p>Start a prompt with <code>DBWORK</code> to make the agent answer from your databases:</p>
+        <div class="prompt" id="dbworkExample">DBWORK how many orders were placed on shop beta last week?<button class="btn small" data-copy="dbworkExample">Copy</button></div>
+        <p style="margin-top:8px">Anything else in the prompt narrows the scope. Here the agent picks the shop beta connection from <code>db-work targets</code>.</p>
+      </div>
+      <div class="card">
+        <h2>What your agent can see</h2>
+        <p id="agentSees"></p>
+        <div class="env-counts" id="envCounts"></div>
+        <p style="margin-top:8px">Every result names its environment, so the agent knows when it is reading production data. Disable a connection on the Connections page to hide it from agents without deleting it.</p>
+      </div>
+      <div class="card">
+        <h2>How a typical request goes</h2>
+        <ol class="steps">
+          <li><span>The agent finds the right connection.</span><code>db-work targets</code></li>
+          <li><span>It checks that the connection works and which account it uses.</span><code>db-work doctor</code></li>
+          <li><span>It looks at the collections or tables and their fields.</span><code>db-work list · db-work inspect</code></li>
+          <li><span>It runs a small, bounded read.</span><code>db-work find · aggregate · count · sql</code></li>
+          <li><span>It tells you what it found and which database it read. You can check each call under Activity.</span><code>&nbsp;</code></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>What db-work prevents</h2>
+        <ul class="bul">
+          <li>Writes, deletes and schema changes are rejected.</li>
+          <li>Each query has a time limit, and results are capped in size.</li>
+          <li>Passwords never appear in command output, Activity or the agent's context.</li>
+          <li>Disabled connections can't be used at all.</li>
+        </ul>
+        <p style="margin-top:8px">These checks don't replace database permissions. Give each connection a read-only database user where you can.</p>
+      </div>
+      <div class="card">
+        <h2>If the agent gets stuck</h2>
+        <table>
+          <tr><th>It reports</th><th>What to do</th></tr>
+          <tr><td><code>ACCESS_DENIED</code></td><td>The user or password is wrong, or lacks read access. Check with the database owner.</td></tr>
+          <tr><td><code>CONNECTION_FAILED</code> · <code>TIMEOUT</code></td><td>Usually the network is down or a firewall blocks the host.</td></tr>
+          <tr><td><code>TARGET_DISABLED</code></td><td>Enable the connection on the Connections page if the agent should use it.</td></tr>
+          <tr><td><code>UNKNOWN_TARGET</code></td><td>The alias is misspelled. The agent should run <code>db-work targets</code> again.</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h2>On this computer</h2>
+        <div class="paths">
+          <span class="k">Command</span><code id="pCmd"></code><button class="btn small" data-copy="pCmd">Copy</button>
+          <span class="k">Data folder</span><code id="pData"></code><button class="btn small" data-copy="pData">Copy</button>
+          <span class="k">Dashboard</span><code id="pUrl"></code><button class="btn small" data-copy="pUrl">Copy</button>
+          <span class="k" id="pRemoteK" hidden>Other computers</span><code id="pRemote" hidden></code><button class="btn small" data-copy="pRemote" id="pRemoteB" hidden>Copy</button>
+        </div>
+        <p style="margin-top:8px">Nobody needs to start db-work by hand. The first db-work command starts it, and it stops after 30 minutes without use. Other computers cannot open the dashboard unless you run <code>db-work remote on</code>. When that is on, anyone who can reach the address above can open it without signing in while db-work runs; Export works only on this computer.</p>
+        <p>Agents read the full setup steps in AGENTS.md, which ships in the db-work ZIP.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="credit" aria-label="Credits">
+    <span class="credit-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span>Created by</span>
+    <a class="author" id="author" href="#" aria-label="Created by Athar.M"></a>
+  </footer>
+</div>
+
+  <!-- Connection details panel -->
+  <div class="overlay" id="detailsOv" hidden><div class="dialog details" id="drawer" role="dialog" aria-label="Connection details"></div></div>
+
+  <!-- Import preview -->
+  <div class="overlay" id="importOv" hidden>
+    <div class="dialog wide" role="dialog" aria-labelledby="impTitle">
+      <div class="dh"><h2 id="impTitle">Import connections</h2><button type="button" class="icon-btn x" data-close aria-label="Close">✕</button></div>
+      <div class="db-body">
+        <div class="sub" id="impFile"></div>
+        <div class="counts" id="impCounts"></div>
+        <div class="note"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M8 1.5l7 12.5H1z" fill="var(--warning)"/><path d="M8 6v3.6M8 11.6v.1" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round"/></svg><span>This file contains passwords in plain text. Delete it after importing, and don't forward it.</span></div>
+        <div style="overflow:auto;margin-top:8px"><table class="imp" id="impTable"></table></div>
+        <label class="chk"><input type="checkbox" id="impTest" checked /> Test the imported connections afterwards</label>
+      </div>
+      <div class="df"><span class="muted" style="font-size:12px">Nothing is saved until you confirm.</span><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="impGo"></button></div>
+    </div>
+  </div>
+
+  <!-- Add connection -->
+  <div class="overlay" id="addOv" hidden>
+  <form class="dialog" id="form" novalidate>
+    <div class="dh"><h2 id="formTitle">Add connection</h2><button type="button" class="icon-btn x" data-close aria-label="Close">✕</button></div>
+    <div class="db-body">
+      <div class="field">
+        <div class="lbl">Environment <span class="req">required</span></div>
+        <div class="envs" role="radiogroup" aria-label="Environment" id="envs"></div>
+        <div class="note" id="prodNote" hidden></div>
+      </div>
+      <div class="field">
+        <div class="lbl">Engine</div>
+        <div class="seg" id="engineSeg" role="group" aria-label="Engine"><button type="button" data-v="mongo">MongoDB</button><button type="button" data-v="postgres">PostgreSQL</button></div>
+      </div>
+      <div class="field">
+        <div class="lbl">Credentials <small>stored only on this computer</small></div>
+        <div class="tabs2" role="tablist" id="credTabs"><button type="button" role="tab" data-v="uri">Connection URI</button><button type="button" role="tab" data-v="env">Environment variable</button></div>
+        <div id="uriPane">
+          <div class="inpwrap"><input class="inp mono" id="uri" type="password" autocomplete="off" spellcheck="false" aria-label="Connection URI" /><button type="button" class="eye" id="eye">Show</button></div>
+          <div class="parsed" id="parsed"></div>
+          <div class="hint" id="uriHint"></div>
+        </div>
+        <div id="envPane" hidden>
+          <input class="inp mono" id="envName" placeholder="REPORTS_DB_URI" aria-label="Environment variable name" />
+          <div class="hint">Put <code>NAME=uri</code> in ~/.db-work/.env. The connection can be saved before the value exists and is tested on first use.</div>
+        </div>
+      </div>
+      <div class="field">
+        <div class="lbl">Database <span class="req">required</span></div>
+        <input class="inp mono" id="database" aria-label="Database name" />
+        <div class="hint" id="dbHint"></div>
+      </div>
+      <div class="field two">
+        <div><div class="lbl">Project</div>
+          <input class="inp" id="project" list="projects" aria-label="Project" /><datalist id="projects"></datalist>
+          <div class="hint">Groups connections on the Connections page.</div></div>
+        <div><div class="lbl">Alias</div>
+          <input class="inp mono" id="alias" aria-label="Alias" />
+          <div class="hint" id="aliasHint"></div></div>
+      </div>
+      <div class="result" id="result" hidden aria-live="polite"></div>
+      <div class="formerror" id="formError" role="alert"></div>
+    </div>
+    <div class="df">
+      <button type="button" class="btn" id="test">Test connection</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn" id="saveAnother">Save and add another</button>
+      <button type="button" class="btn primary" id="save">Save</button>
+    </div>
+  </form>
+  </div>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

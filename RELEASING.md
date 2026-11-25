@@ -1,0 +1,35 @@
+# Releasing
+
+## Once
+
+1. Create an npm account with two-factor sign-in turned on.
+2. Set the package name everywhere, then rebuild (the guides are built into the program):
+   ```bash
+   scripts/set-npm-name.sh @your-username/db-work
+   ```
+
+## Each release
+
+1. Set the version: `VERSION` for the scripts, the default in `internal/engine/engine.go`, `CHANGELOG.md`, and the version shown in `packaging/AGENTS.md` and `packaging/INSTALL.md`. A published version number can never be used again.
+2. Test:
+   ```bash
+   go vet ./... && go test ./...
+   scripts/build.sh
+   python3 scripts/release_test.py dist/db-work-3.0.0-linux-x64.zip
+   scripts/fixtures.sh env DB_WORK_BIN=dist/db-work go test -tags blackbox ./blackbox
+   scripts/npm-pack.sh && python3 scripts/npm_test.py
+   ```
+3. Publish to npm:
+   ```bash
+   npm login
+   scripts/npm-publish.sh
+   ```
+   It publishes the Linux and Windows program versions first (under the tags `linux-x64` and `win32-x64`) and the main package last, so `latest` only ever points at the main package.
+4. Check from a clean machine: `npm install -g @your-npm-user/db-work && db-work version`.
+5. Publish the ZIPs and `SHA256SUMS` from `dist/` as a GitHub release (`.github/workflows/release.yml` does this from a `v*` tag).
+
+## Good to know
+
+- A release can only be removed within 72 hours of publishing.
+- Everything in the packages is public. `team/` is never packaged and stays out of the repository.
+- Later, npm trusted publishing from GitHub Actions can replace `npm login` and adds a provenance badge.

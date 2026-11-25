@@ -1,0 +1,6 @@
+dist/
+*.zip
+/db-work
+/db-work.exe
+# Internal team notes; keep out of the public repository.
+team/

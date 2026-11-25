@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "connections": {
+    "mongo-local": { "engine": "mongo", "uri_env": "DB_WORK_MONGO_URI" },
+    "pg-local": { "engine": "postgres", "host": "localhost", "port": 5432, "user_env": "DB_WORK_PG_USER", "password_env": "DB_WORK_PG_PASSWORD", "ssl": false }
+  },
+  "targets": {
+    "example:mongo": { "connection": "mongo-local", "database": "example", "environment": "local", "shared_with": [], "notes": "Replace with an exact authorized database name." },
+    "example:postgres": { "connection": "pg-local", "database": "example", "environment": "local", "shared_with": [] }
+  }
+}

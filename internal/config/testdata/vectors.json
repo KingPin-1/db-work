@@ -1,0 +1,656 @@
+{
+ "env": [
+  {
+   "text": "A=1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "export A=1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "export  A = 1 ",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A=\"quoted value\"",
+   "ok": [
+    [
+     "A",
+     "quoted value"
+    ]
+   ]
+  },
+  {
+   "text": "A='single'",
+   "ok": [
+    [
+     "A",
+     "single"
+    ]
+   ]
+  },
+  {
+   "text": "A=\"unclosed",
+   "error": "CONFIG_ERROR",
+   "message": "Unclosed quote in private .env."
+  },
+  {
+   "text": "A=\"",
+   "error": "CONFIG_ERROR",
+   "message": "Unclosed quote in private .env."
+  },
+  {
+   "text": "A='x\"",
+   "error": "CONFIG_ERROR",
+   "message": "Unclosed quote in private .env."
+  },
+  {
+   "text": "A=\"a\"b\"",
+   "ok": [
+    [
+     "A",
+     "a\"b"
+    ]
+   ]
+  },
+  {
+   "text": "# c\n\nA=1\n  # indented comment\nB=2",
+   "ok": [
+    [
+     "A",
+     "1"
+    ],
+    [
+     "B",
+     "2"
+    ]
+   ]
+  },
+  {
+   "text": "A=1 # not a comment",
+   "ok": [
+    [
+     "A",
+     "1 # not a comment"
+    ]
+   ]
+  },
+  {
+   "text": "A=$HOME",
+   "ok": [
+    [
+     "A",
+     "$HOME"
+    ]
+   ]
+  },
+  {
+   "text": "A=1\rB=2",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "A=1\r\nB=2\r\n",
+   "ok": [
+    [
+     "A",
+     "1"
+    ],
+    [
+     "B",
+     "2"
+    ]
+   ]
+  },
+  {
+   "text": "A=1\nA=2",
+   "ok": [
+    [
+     "A",
+     "2"
+    ]
+   ]
+  },
+  {
+   "text": "﻿A=1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": " A=1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A =",
+   "ok": [
+    [
+     "A",
+     ""
+    ]
+   ]
+  },
+  {
+   "text": "A=",
+   "ok": [
+    [
+     "A",
+     ""
+    ]
+   ]
+  },
+  {
+   "text": "1A=x",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "A-B=1",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "export=1",
+   "ok": [
+    [
+     "export",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "export  =2",
+   "ok": [
+    [
+     "export",
+     "2"
+    ]
+   ]
+  },
+  {
+   "text": "export\tX",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "exportX=1",
+   "ok": [
+    [
+     "exportX",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A= x ",
+   "ok": [
+    [
+     "A",
+     "x"
+    ]
+   ]
+  },
+  {
+   "text": " A=1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A=1 ",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A=x y",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "A = \"  spaced  \"",
+   "ok": [
+    [
+     "A",
+     "  spaced  "
+    ]
+   ]
+  },
+  {
+   "text": "A=\"\"",
+   "ok": [
+    [
+     "A",
+     ""
+    ]
+   ]
+  },
+  {
+   "text": "A=''",
+   "ok": [
+    [
+     "A",
+     ""
+    ]
+   ]
+  },
+  {
+   "text": "A=é😀",
+   "ok": [
+    [
+     "A",
+     "é😀"
+    ]
+   ]
+  },
+  {
+   "text": "A=1\n\n\n",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A\t=\t1",
+   "ok": [
+    [
+     "A",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "A=a=b",
+   "ok": [
+    [
+     "A",
+     "a=b"
+    ]
+   ]
+  },
+  {
+   "text": "export export=1",
+   "ok": [
+    [
+     "export",
+     "1"
+    ]
+   ]
+  },
+  {
+   "text": "export A",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  },
+  {
+   "text": "=1",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid line in private .env file."
+  }
+ ],
+ "config": [
+  {
+   "text": "{\"version\":1,\"connections\":{},\"targets\":{}}",
+   "ok": true
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"m\",\"database\":\"d\",\"environment\":\"preprod\",\"shared_with\":[]}}}",
+   "ok": true
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"h\",\"port\":5432,\"user_env\":\"U\",\"password_env\":\"P\",\"ssl\":true}},\"targets\":{}}",
+   "ok": true
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"h\",\"port\":5432.5,\"user_env\":\"U\",\"password_env\":\"P\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid port."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"h\",\"port\":0,\"user_env\":\"U\",\"password_env\":\"P\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid port."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"\",\"user_env\":\"U\",\"password_env\":\"P\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid Postgres host."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"h/x\",\"user_env\":\"U\",\"password_env\":\"P\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid Postgres host."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"host\":\"h\",\"user_env\":\"U\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Postgres requires either uri_env or host/user_env/password_env."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"uri_env\":\"U\",\"host\":\"h\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Postgres requires either uri_env or host/user_env/password_env."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"uri_env\":\"U\",\"ssl\":\"yes\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "ssl must be true or false."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"p\":{\"engine\":\"postgres\",\"uri_env\":\"1U\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Invalid uri_env environment key."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Connection names cannot be empty."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\"}},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Mongo connections require only engine and uri_env."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"m\",\"database\":\"\",\"environment\":\"local\",\"shared_with\":[]}}}",
+   "error": "CONFIG_ERROR",
+   "message": "Target requires an exact database name."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"m\",\"database\":\"a\\u0000b\",\"environment\":\"local\",\"shared_with\":[]}}}",
+   "error": "CONFIG_ERROR",
+   "message": "Target requires an exact database name."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"m\",\"database\":\"d\",\"environment\":\"local\",\"shared_with\":[1]}}}",
+   "error": "CONFIG_ERROR",
+   "message": "shared_with must be a string array."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"m\",\"database\":\"d\",\"environment\":\"local\",\"shared_with\":[],\"notes\":5}}}",
+   "error": "CONFIG_ERROR",
+   "message": "notes must be text."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"\":{\"connection\":\"m\",\"database\":\"d\",\"environment\":\"local\",\"shared_with\":[]}}}",
+   "error": "CONFIG_ERROR",
+   "message": "Target references an unknown connection."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":{\"connection\":\"toString\",\"database\":\"d\",\"environment\":\"local\",\"shared_with\":[]}}}",
+   "error": "CONFIG_ERROR",
+   "message": "Target references an unknown connection."
+  },
+  {
+   "text": "{\"version\":\"1\",\"connections\":{},\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Config requires version 1, connections and targets."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":[],\"targets\":{}}",
+   "error": "CONFIG_ERROR",
+   "message": "Config requires version 1, connections and targets."
+  },
+  {
+   "text": "[]",
+   "error": "INVALID_INPUT",
+   "message": "config must be an object."
+  },
+  {
+   "text": "null",
+   "error": "INVALID_INPUT",
+   "message": "config must be an object."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{},\"targets\":{},\"x\":1}",
+   "error": "INVALID_INPUT",
+   "message": "config has unsupported keys. Allowed: version, connections, targets."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":[]},\"targets\":{}}",
+   "error": "INVALID_INPUT",
+   "message": "connection must be an object."
+  },
+  {
+   "text": "{\"version\":1,\"connections\":{\"m\":{\"engine\":\"mongo\",\"uri_env\":\"M\"}},\"targets\":{\"t\":null}}",
+   "error": "INVALID_INPUT",
+   "message": "target must be an object."
+  }
+ ],
+ "ports": [
+  {
+   "home": "/home/athar/.db-work",
+   "instance": "6fc12479578e307cca5e61bb351a7a12d160a3f4389cdeedfa1a619157248c7f",
+   "port": 22609
+  },
+  {
+   "home": "/tmp/x",
+   "instance": "2e56aa36f538b33b48f37ef51e54ddb5cb9c7935e65c296b7494a17e8dff2a12",
+   "port": 29862
+  },
+  {
+   "home": "C:\\Users\\a\\.db-work",
+   "instance": "7962050f2478049354c1eded2fba57a2cbc646e9b7be5e730f90c81466e4f512",
+   "port": 25074
+  },
+  {
+   "home": "/tmp/é",
+   "instance": "ed2fd1a3eec8c400c3fc93078b4c1b94316ae6a982c816aafd500b2bb0b3a741",
+   "port": 18719
+  },
+  {
+   "home": "/",
+   "instance": "8a5edab282632443219e051e4ade2d1d5bbc671c781051bf1437897cbdfea0f1",
+   "port": 29422
+  }
+ ],
+ "decode": [
+  {
+   "hex": "68690a",
+   "text": "hi\n"
+  },
+  {
+   "hex": "efbbbf6869",
+   "text": "hi"
+  },
+  {
+   "hex": "fffe680069000a00",
+   "text": "hi\n"
+  },
+  {
+   "hex": "feff00680069",
+   "text": "hi"
+  },
+  {
+   "hex": "fffe3dd800de",
+   "text": "😀"
+  },
+  {
+   "hex": "fffe00d8",
+   "text": "�"
+  },
+  {
+   "hex": "fffe6800ff",
+   "text": "h�"
+  },
+  {
+   "hex": "e282",
+   "text": "�"
+  },
+  {
+   "hex": "e28261",
+   "text": "�a"
+  },
+  {
+   "hex": "c0af",
+   "text": "��"
+  },
+  {
+   "hex": "eda080",
+   "text": "���"
+  },
+  {
+   "hex": "f4908080",
+   "text": "����"
+  },
+  {
+   "hex": "ff",
+   "text": "�"
+  },
+  {
+   "hex": "f09f9880",
+   "text": "😀"
+  },
+  {
+   "hex": "efbbbfefbbbf41",
+   "text": "﻿A"
+  },
+  {
+   "hex": "41e2",
+   "text": "A�"
+  }
+ ],
+ "paging": [
+  {
+   "input": {},
+   "ok": {
+    "Size": 20,
+    "No": 1,
+    "Offset": 0
+   }
+  },
+  {
+   "input": {
+    "pagesize": 200
+   },
+   "ok": {
+    "Size": 200,
+    "No": 1,
+    "Offset": 0
+   }
+  },
+  {
+   "input": {
+    "pagesize": 201
+   },
+   "error": "INVALID_INPUT",
+   "message": "pagesize must be an integer from 1 to 200."
+  },
+  {
+   "input": {
+    "pagesize": 0
+   },
+   "error": "INVALID_INPUT",
+   "message": "pagesize must be an integer from 1 to 200."
+  },
+  {
+   "input": {
+    "pagesize": 1.5
+   },
+   "error": "INVALID_INPUT",
+   "message": "pagesize must be an integer from 1 to 200."
+  },
+  {
+   "input": {
+    "page_no": 51,
+    "pagesize": 200
+   },
+   "ok": {
+    "Size": 200,
+    "No": 51,
+    "Offset": 10000
+   }
+  },
+  {
+   "input": {
+    "page_no": 52,
+    "pagesize": 200
+   },
+   "error": "INVALID_INPUT",
+   "message": "page_no must be positive and skip at most 10000 records."
+  },
+  {
+   "input": {
+    "page_no": 0
+   },
+   "error": "INVALID_INPUT",
+   "message": "page_no must be positive and skip at most 10000 records."
+  },
+  {
+   "input": {
+    "pagesize": "5"
+   },
+   "ok": {
+    "Size": 5,
+    "No": 1,
+    "Offset": 0
+   }
+  },
+  {
+   "input": {
+    "pagesize": null
+   },
+   "error": "INVALID_INPUT",
+   "message": "pagesize must be an integer from 1 to 200."
+  },
+  {
+   "input": {
+    "pagesize": true
+   },
+   "ok": {
+    "Size": 1,
+    "No": 1,
+    "Offset": 0
+   }
+  },
+  {
+   "input": {
+    "page_no": 501
+   },
+   "ok": {
+    "Size": 20,
+    "No": 501,
+    "Offset": 10000
+   }
+  },
+  {
+   "input": {
+    "page_no": 502
+   },
+   "error": "INVALID_INPUT",
+   "message": "page_no must be positive and skip at most 10000 records."
+  }
+ ]
+}
