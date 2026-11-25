@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -107,7 +108,10 @@ func TestRemoteImportPreviewHidesCredentials(t *testing.T) {
 // TestHomesWithURICharacters: homes whose names contain URI characters open their own database.
 func TestHomesWithURICharacters(t *testing.T) {
 	base := t.TempDir()
-	names := []string{"a?one", "a?two", "b#c", "d%41", "with space", "é"}
+	names := []string{"b#c", "d%41", "with space", "é"}
+	if runtime.GOOS != "windows" { // Windows does not allow "?" in file names.
+		names = append(names, "a?one", "a?two")
+	}
 	for _, name := range names {
 		s, err := Open(filepath.Join(base, name), nil)
 		if err != nil {
