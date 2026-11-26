@@ -18,7 +18,7 @@ Ask me before changing any file, and never ask me to paste a password or connect
 
 That is all the agent needs: the setup steps ship inside db-work, so the agent reads them from the tool itself. It checks the install, helps you add your first connection, tests it, and offers to add the DBWORK keyword below to your agent's global instructions. You enter passwords yourself, in the browser page or in a private file, never in chat.
 
-You need Node 18 or newer for npm. To install by hand instead, run `npm install -g @athartools/db-work`, then `db-work open` to add a connection in the browser. If npm asks for sudo on Linux, add `--prefix ~/.local` instead and use the same option to update or uninstall later. Without Node, download the ZIP for your system from the releases page and follow its INSTALL.md.
+You need Node 18 or newer for npm. To install by hand instead, run `npm install -g @athartools/db-work`, then `db-work open` to add a connection in the browser. If npm asks for sudo on Linux, add `--prefix ~/.local` instead and use the same option to update or uninstall later. Without Node, ask the author for the ZIP for your system and follow its INSTALL.md.
 
 ## Use it: start a prompt with DBWORK
 
