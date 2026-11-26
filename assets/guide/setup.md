@@ -7,7 +7,7 @@ Rules:
 - Never use sudo. Never write to a database.
 - Add `--json` to every db-work command. Each prints one JSON object with `"ok"`.
 
-1. **Check the install.** Run `db-work version --json`. The version must be 3.0.0 or newer. (To update later, run `npm install -g @your-npm-user/db-work` again, adding `--prefix ~/.local` if it was installed into the home folder.)
+1. **Check the install.** Run `db-work version --json`. The version must be 3.0.0 or newer. (To update later, run `npm install -g @athartools/db-work` again, adding `--prefix ~/.local` if it was installed into the home folder.)
    - Command not found (only then): run it by full path instead. That is `~/.local/bin/db-work` after a home-folder install, otherwise `"$(npm prefix -g)/bin/db-work"`, or `& "$(npm prefix -g)\db-work.cmd"` in PowerShell. Agents in later sessions need `db-work` on PATH, so ask the user if you may add that folder to PATH, then append `export PATH="FOLDER:$PATH"` (with the real folder) to `~/.profile` and to `~/.bashrc` (or `~/.zshrc` for zsh). Until then, keep using the full path.
    - Version 2.x: an older install comes first on PATH. Tell the user. They remove it with the uninstaller in its old package folder (`bash install.sh --uninstall`, or `install.ps1 -Uninstall`). Their connections in `~/.db-work` stay.
 2. **See what exists.** Run `db-work targets --json`. If the database the user needs is listed, go to step 4 with its alias.

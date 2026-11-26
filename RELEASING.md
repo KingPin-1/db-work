@@ -25,7 +25,7 @@
    scripts/npm-publish.sh
    ```
    It publishes the Linux and Windows program versions first (under the tags `linux-x64` and `win32-x64`) and the main package last, so `latest` only ever points at the main package.
-4. Check from a clean machine: `npm install -g @your-npm-user/db-work && db-work version`.
+4. Check from a clean machine: `npm install -g @athartools/db-work && db-work version`.
 5. Publish the ZIPs and `SHA256SUMS` from `dist/` as a GitHub release (`.github/workflows/release.yml` does this from a `v*` tag).
 
 ## Good to know

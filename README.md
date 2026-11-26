@@ -7,9 +7,9 @@ A read-only investigation tool for MongoDB and PostgreSQL, made for AI agents. Y
 Paste this into Claude Code, Codex, Gemini CLI or Cursor:
 
 ```text
-Install the db-work CLI for me with: npm install -g @your-npm-user/db-work
+Install the db-work CLI for me with: npm install -g @athartools/db-work
 Never use sudo. If npm fails with a permission error, install into my home folder instead:
-npm install -g --prefix ~/.local @your-npm-user/db-work
+npm install -g --prefix ~/.local @athartools/db-work
 If Node.js or npm is missing, stop and tell me.
 Then run `db-work guide setup --json`, read rows[0].guide and follow it step by step.
 If db-work is not found, use its full path: ~/.local/bin/db-work or "$(npm prefix -g)/bin/db-work".
@@ -18,7 +18,7 @@ Ask me before changing any file, and never ask me to paste a password or connect
 
 That is all the agent needs: the setup steps ship inside db-work, so the agent reads them from the tool itself. It checks the install, helps you add your first connection, tests it, and offers to add the DBWORK keyword below to your agent's global instructions. You enter passwords yourself, in the browser page or in a private file, never in chat.
 
-You need Node 18 or newer for npm. To install by hand instead, run `npm install -g @your-npm-user/db-work`, then `db-work open` to add a connection in the browser. If npm asks for sudo on Linux, add `--prefix ~/.local` instead and use the same option to update or uninstall later. Without Node, download the ZIP for your system from the releases page and follow its INSTALL.md.
+You need Node 18 or newer for npm. To install by hand instead, run `npm install -g @athartools/db-work`, then `db-work open` to add a connection in the browser. If npm asks for sudo on Linux, add `--prefix ~/.local` instead and use the same option to update or uninstall later. Without Node, download the ZIP for your system from the releases page and follow its INSTALL.md.
 
 ## Use it: start a prompt with DBWORK
 

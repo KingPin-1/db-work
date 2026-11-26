@@ -34,7 +34,7 @@ db-work is now a single Go program per platform instead of a bundled Node.js run
 
 ### Added
 
-- **npm package** `@your-npm-user/db-work` for Linux x64 and Windows x64: `npm install -g @your-npm-user/db-work` puts `db-work` on PATH. Each machine downloads only its own program. The README starts with a prompt that lets an agent do the whole setup, tested with small models on fresh Linux accounts (including ones where npm needs sudo or its folder is not on PATH).
+- **npm package** `@athartools/db-work` for Linux x64 and Windows x64: `npm install -g @athartools/db-work` puts `db-work` on PATH. Each machine downloads only its own program. The README starts with a prompt that lets an agent do the whole setup, tested with small models on fresh Linux accounts (including ones where npm needs sudo or its folder is not on PATH).
 - **`db-work guide setup`** is a step-by-step checklist for agents: check the install and PATH, add a connection in the browser (or a file), check it, offer the `DBWORK` keyword, and finish with two example prompts.
 
 - **`error.detail`** with `{message, hint?, position?}` from the server when the error is in your own query: PostgreSQL SQLSTATE classes 42, 22, 21 and 0A, and Mongo server errors other than access, network and timeout. At most 1000 characters, with control characters escaped. It is never stored in history or connection checks, and never sent to remote viewers.
