@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Please report security problems privately, not in a public issue. Describe what you did, what happened and which version you ran (`db-work version`). There is no bug bounty and no guaranteed response time.
+Please report security problems privately, not in a public issue: use **Report a vulnerability** on the repository's Security tab (https://github.com/KingPin-1/db-work/security/advisories/new). Describe what you did, what happened and which version you ran (`db-work version`). There is no bug bounty and no guaranteed response time.
 
 ## Scope
 

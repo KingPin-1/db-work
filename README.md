@@ -2,23 +2,32 @@
 
 A read-only investigation tool for MongoDB and PostgreSQL, made for AI agents. Your agent runs `db-work` commands and gets one JSON object back for each; you manage connections in a small local dashboard. It runs on Linux x64 and Windows x64.
 
-## Install: ask your agent
+## Install
 
-Paste this into Claude Code, Codex, Gemini CLI or Cursor:
+Give this line to Claude Code, Codex, Gemini CLI or Cursor:
 
 ```text
-Install the db-work CLI for me with: npm install -g @athartools/db-work
-Never use sudo. If npm fails with a permission error, install into my home folder instead:
-npm install -g --prefix ~/.local @athartools/db-work
-If Node.js or npm is missing, stop and tell me.
-Then run `db-work guide setup --json`, read rows[0].guide and follow it step by step.
-If db-work is not found, use its full path: ~/.local/bin/db-work or "$(npm prefix -g)/bin/db-work".
-Ask me before changing any file, and never ask me to paste a password or connection URI into chat.
+Install db-work for me by following https://github.com/KingPin-1/db-work
 ```
 
-That is all the agent needs: the setup steps ship inside db-work, so the agent reads them from the tool itself. It checks the install, helps you add your first connection, tests it, and offers to add the DBWORK keyword below to your agent's global instructions. You enter passwords yourself, in the browser page or in a private file, never in chat.
+The agent installs db-work, then follows the setup steps built into it: it checks the install, helps you add your first connection, tests it, and offers to add the DBWORK keyword below to your agent's global instructions. You enter passwords yourself, in the browser page or in a private file, never in chat.
 
-You need Node 18 or newer for npm. To install by hand instead, run `npm install -g @athartools/db-work`, then `db-work open` to add a connection in the browser. If npm asks for sudo on Linux, add `--prefix ~/.local` instead and use the same option to update or uninstall later. Without Node, ask the author for the ZIP for your system and follow its INSTALL.md.
+### By hand
+
+You need Node 18 or newer.
+
+```bash
+npm install -g @athartools/db-work
+db-work open
+```
+
+`db-work open` opens the dashboard, where you add your first connection. If npm asks for sudo on Linux, use `npm install -g --prefix ~/.local @athartools/db-work` instead, and add the same `--prefix` to update or uninstall later. Without Node, ask the author for the ZIP for your system and follow its INSTALL.md.
+
+### Install steps for agents
+
+1. Run `npm install -g @athartools/db-work`. Never use sudo. If npm fails with a permission error, install into the user's home folder instead: `npm install -g --prefix ~/.local @athartools/db-work`. If Node.js or npm is missing, stop and tell the user. Do not build db-work from source.
+2. Run `db-work guide setup --json`, read `rows[0].guide` and follow it step by step. If `db-work` is not found, use its full path: `~/.local/bin/db-work` after a home-folder install, otherwise `"$(npm prefix -g)/bin/db-work"`, or `& "$(npm prefix -g)\db-work.cmd"` in PowerShell.
+3. Ask the user before changing any file, and never ask them to paste a password or connection URI into chat.
 
 ## Use it: start a prompt with DBWORK
 
