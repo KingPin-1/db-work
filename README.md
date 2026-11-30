@@ -25,7 +25,7 @@ db-work open
 
 ### Install steps for agents
 
-1. Run `npm install -g @athartools/db-work`. Never use sudo. If npm fails with a permission error, install into the user's home folder instead: `npm install -g --prefix ~/.local @athartools/db-work`. If Node.js or npm is missing, stop and tell the user. Do not build db-work from source.
+1. Run `npm install -g @athartools/db-work`. Never use sudo. If npm fails with a permission error, install into the user's home folder instead: `npm install -g --prefix ~/.local @athartools/db-work`. If Node.js or npm is missing, stop and tell the user. If npm says a `db-work` file already exists, db-work was installed another way (such as a 2.x version or a ZIP): do not use `--force`. Stop and tell the user; they remove it with `bash install.sh --uninstall` (or `install.ps1 -Uninstall`) from that install's package folder, and their connections stay. Do not build db-work from source.
 2. Run `db-work guide setup --json`, read `rows[0].guide` and follow it step by step. If `db-work` is not found, use its full path: `~/.local/bin/db-work` after a home-folder install, otherwise `"$(npm prefix -g)/bin/db-work"`, or `& "$(npm prefix -g)\db-work.cmd"` in PowerShell.
 3. Ask the user before changing any file, and never ask them to paste a password or connection URI into chat.
 
