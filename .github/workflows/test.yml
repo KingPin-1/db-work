@@ -18,7 +18,24 @@ jobs:
       - run: CGO_ENABLED=0 go build -trimpath -o dist/db-work ./cmd/db-work
       - run: scripts/npm-pack.sh && python3 scripts/npm_test.py
       # Throwaway databases on 127.0.0.1, removed when the job ends.
-      - run: scripts/fixtures.sh env DB_WORK_BIN=dist/db-work go test -tags blackbox -count=1 ./blackbox
+      - run: REDIS_TLS=1 DB_WORK_REQUIRE_REDIS=1 scripts/fixtures.sh env DB_WORK_BIN=dist/db-work go test -tags blackbox -count=1 ./blackbox
+  redis:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['redis:6.0.0-alpine', 'redis:6.0-alpine', 'redis:6.2-alpine', 'redis:8-alpine', 'valkey/valkey:7.2-alpine', 'valkey/valkey:8-alpine']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -trimpath -o dist/db-work ./cmd/db-work
+      - run: scripts/fixtures.sh env DB_WORK_BIN=dist/db-work go test -tags blackbox -count=1 -run '^TestRedis' ./blackbox
+        env:
+          REDIS_ONLY: '1'
+          REDIS_IMAGE: ${{ matrix.image }}
+          DB_WORK_REQUIRE_REDIS: '1'
   windows:
     runs-on: windows-latest
     steps:
@@ -42,7 +59,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'install failed' }
           $shim = Join-Path $env:LOCALAPPDATA 'db-work\bin\db-work.cmd'
           $first = (& $shim status --json | ConvertFrom-Json).rows[0]
-          if ($first.version -ne '3.0.0') { throw "wrong version $($first.version)" }
+          if ($first.version -ne (Get-Content VERSION).Trim()) { throw "wrong version $($first.version)" }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
           if ($LASTEXITCODE) { throw 'upgrade failed' }
           $second = (& $shim status --json | ConvertFrom-Json).rows[0]
@@ -56,21 +73,22 @@ jobs:
         run: |
           $name = (Get-Content npm/NAME).Trim()
           $file = $name.TrimStart('@').Replace('/', '-')
+          $version = (Get-Content VERSION).Trim()
           $prefix = Join-Path $env:RUNNER_TEMP 'npm-prefix'
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'npm-appdata'
           $env:DB_WORK_HOME = Join-Path $env:RUNNER_TEMP 'npm-home'
           $env:DB_WORK_PORT = '18556'
           function Install-Package {
-            npm install -g --prefix $prefix --offline --omit=optional --no-audit --no-fund "dist/npm/$file-3.0.0.tgz"
+            npm install -g --prefix $prefix --offline --omit=optional --no-audit --no-fund "dist/npm/$file-$version.tgz"
             if ($LASTEXITCODE) { throw 'npm install failed' }
             $target = Join-Path $prefix "node_modules/$name/node_modules/$name-win32-x64"
             New-Item -ItemType Directory -Force $target | Out-Null
-            tar -xzf "dist/npm/$file-3.0.0-win32-x64.tgz" -C $target --strip-components=1
+            tar -xzf "dist/npm/$file-$version-win32-x64.tgz" -C $target --strip-components=1
           }
           Install-Package
           $cli = Join-Path $prefix 'db-work.cmd'
           $first = (& $cli status --json | ConvertFrom-Json).rows[0]
-          if ($first.version -ne '3.0.0') { throw "wrong version $($first.version)" }
+          if ($first.version -ne (Get-Content VERSION).Trim()) { throw "wrong version $($first.version)" }
           Install-Package
           $again = (& $cli status --json | ConvertFrom-Json).rows[0]
           if ($again.pid -ne $first.pid) { throw 'reinstall restarted the service' }

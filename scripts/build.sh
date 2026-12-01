@@ -3,7 +3,7 @@
 # team/ is never packaged.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${VERSION:-3.0.0}
+version=${VERSION:-$(tr -d '[:space:]' < VERSION)}
 repo=$PWD
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -15,7 +15,8 @@ for os in linux windows; do
   [[ $os == windows ]] && exe=db-work.exe
   GOOS=$os GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$dir/$exe" ./cmd/db-work
   if [[ $os == linux ]]; then cp packaging/install.sh "$dir/"; else cp packaging/install.ps1 "$dir/"; fi
-  cp packaging/AGENTS.md packaging/INSTALL.md LICENSE THIRD_PARTY_NOTICES "$dir/"
+  for doc in AGENTS.md INSTALL.md; do sed "s/{{VERSION}}/$version/g" "packaging/$doc" > "$dir/$doc"; done
+  cp LICENSE THIRD_PARTY_NOTICES "$dir/"
   zip_path="$repo/dist/db-work-$version-$os-x64.zip"
   rm -f "$zip_path"
   (cd "$stage/$os" && zip -qrX "$zip_path.tmp" db-work)

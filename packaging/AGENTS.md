@@ -33,7 +33,7 @@ Check whether db-work is already installed: on Linux `command -v db-work && db-w
 | Linux | `bash install.sh` |
 | Windows (PowerShell, Git Bash or cmd) | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./install.ps1` |
 
-Check: the exit code is 0 and the output contains `Installed db-work 3.0.0 at`. Running it again upgrades in place. Saved connections and history are kept. Nobody needs to start the service: any db-work command starts it, and it stops after 30 minutes without use.
+Check: the exit code is 0 and the output contains `Installed db-work {{VERSION}} at`. Running it again upgrades in place. Saved connections and history are kept. Nobody needs to start the service: any db-work command starts it, and it stops after 30 minutes without use.
 
 ## 3. Use the launcher in this shell
 
@@ -50,7 +50,7 @@ You should call the launcher by its full path instead. Many agent tools start a 
 
 Commands in the rest of this guide, such as `targets --json`, are run through that launcher.
 
-Check: `version --json` returns `"version":"3.0.0"`. Next, `status --json` returns `"ok":true` and a `url` row. If a plain `db-work` reports another version, an older install comes first on the user's PATH. Tell the user to follow "3. Update PATH and check" in INSTALL.md for their terminal.
+Check: `version --json` returns `"version":"{{VERSION}}"`. Next, `status --json` returns `"ok":true` and a `url` row. If a plain `db-work` reports another version, an older install comes first on the user's PATH. Tell the user to follow "3. Update PATH and check" in INSTALL.md for their terminal.
 
 Run `targets --json` to see the targets that already exist. If the alias you need is listed, skip to step 5.
 

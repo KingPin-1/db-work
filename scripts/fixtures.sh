@@ -1,20 +1,32 @@
 #!/usr/bin/env bash
-# Starts throwaway postgres:16 and mongo:8.0 containers bound to 127.0.0.1, fills them with the
+# Starts throwaway PostgreSQL, MongoDB and Redis containers bound to 127.0.0.1, fills them with the
 # test data, runs the given command with FIXTURE_* variables set, and removes the containers on exit.
 # Usage: scripts/fixtures.sh COMMAND [ARGS...]
 set -euo pipefail
 pg_image=${PG_IMAGE:-postgres:16}
 mongo_image=${MONGO_IMAGE:-mongo:8.0.10}
+redis_image=${REDIS_IMAGE:-redis:7}
 [[ $# -gt 0 ]] || { echo "Usage: $0 COMMAND [ARGS...]" >&2; exit 2; }
-pg= mongo=
+fixture_dir=$(mktemp -d)
+child=
 cleanup() {
-  for id in "$pg" "$mongo"; do
-    if [[ -n $id ]]; then docker rm -fv "$id" >/dev/null 2>&1 || true; fi
+  local idfile
+  for idfile in "$fixture_dir"/*.cid; do
+    if [[ -s $idfile ]]; then docker rm -fv "$(<"$idfile")" >/dev/null 2>&1 || true; fi
   done
+  rm -rf -- "$fixture_dir"
 }
-trap cleanup EXIT INT TERM
-pg=$(docker run -d --rm --label db-work-fixture=1 -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=fixture "$pg_image")
-mongo=$(docker run -d --rm --label db-work-fixture=1 -p 127.0.0.1::27017 \
+interrupt() {
+  if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; fi
+  exit "$1"
+}
+trap cleanup EXIT
+trap 'interrupt 130' INT
+trap 'interrupt 143' TERM
+
+if [[ ${REDIS_ONLY:-0} != 1 ]]; then
+pg=$(docker run -d --rm --cidfile "$fixture_dir/pg.cid" --label db-work-fixture=1 -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=fixture "$pg_image")
+mongo=$(docker run -d --rm --cidfile "$fixture_dir/mongo.cid" --label db-work-fixture=1 -p 127.0.0.1::27017 \
   -e MONGO_INITDB_ROOT_USERNAME=root -e MONGO_INITDB_ROOT_PASSWORD=fixture "$mongo_image")
 
 # Both images run a temporary server during first-start setup, so wait for the setup-complete log line too.
@@ -129,4 +141,149 @@ JS
 export FIXTURE_PG_URI="postgres://reader:fixture@$(docker port "$pg" 5432/tcp | head -1)/postgres"
 export FIXTURE_MONGO_URI="mongodb://reader:fixture@$(docker port "$mongo" 27017/tcp | head -1)/logs"
 export FIXTURE_PG_CONTAINER=$pg FIXTURE_MONGO_CONTAINER=$mongo
-"$@"
+else
+  unset FIXTURE_PG_URI FIXTURE_PG_CONTAINER FIXTURE_MONGO_URI FIXTURE_MONGO_CONTAINER
+fi
+
+redis_command=redis
+if [[ $redis_image == *valkey* ]]; then redis_command=valkey; fi
+redis_options=(--save '' --appendonly no --protected-mode no)
+
+wait_redis() {
+  local container=$1
+  shift
+  for _ in $(seq 1 60); do
+    if [[ $(docker exec "$container" "$redis_command-cli" "$@" ping 2>/dev/null) == PONG ]]; then
+      return
+    fi
+    sleep 1
+  done
+  echo "Redis fixture did not become ready." >&2
+  return 1
+}
+
+seed_redis() {
+  local container=$1 mode=$2 no_touch=0 dryrun=0 channels=0
+  shift 2
+  if [[ $(docker exec "$container" "$redis_command-cli" "$@" CLIENT NO-TOUCH ON 2>/dev/null) == OK ]]; then
+    no_touch=1
+  fi
+  if [[ $mode == plain ]]; then export FIXTURE_REDIS_NO_TOUCH=$no_touch; fi
+  if [[ $(docker exec "$container" "$redis_command-cli" "$@" ACL DRYRUN default TYPE fixture 2>/dev/null) == OK ]]; then
+    dryrun=1
+  fi
+  if docker exec "$container" "$redis_command-cli" "$@" --raw ACL GETUSER default | tr -d '\r' | grep -qx channels >/dev/null; then
+    channels=1
+  fi
+  # Pipe RESP so binary arguments and ACL passwords stay out of the command line and output.
+  if ! python3 - "$mode" "$no_touch" "$dryrun" "$channels" <<'PY' | docker exec -i "$container" "$redis_command-cli" "$@" --pipe >/dev/null 2>&1
+import sys
+
+mode, no_touch, dryrun, channels = sys.argv[1:]
+out = sys.stdout.buffer
+
+def resp(*args):
+    out.write(f"*{len(args)}\r\n".encode())
+    for arg in args:
+        value = arg if isinstance(arg, bytes) else str(arg).encode()
+        out.write(f"${len(value)}\r\n".encode() + value + b"\r\n")
+
+def account(name, *rules):
+    resp("ACL", "SETUSER", name, "reset", "on", ">fixture", *rules)
+
+full = ["~*", "+@read", "+select", "+info", "+acl|whoami"]
+if no_touch == "1":
+    full.append("+client|no-touch")
+account("reader_full", *full)
+if mode == "tls":
+    resp("SELECT", 3)
+    resp("SET", "fixture:db", "tls")
+    sys.exit()
+
+account("reader", "~*", "+@read")
+account("limited", "~*", "+type", "+pttl", "+strlen", "+select", "+info")
+account("admin", "~*", *(["&*"] if channels == "1" else []), "+@all")
+account("narrow", "~*", "+type", "+pttl", "+strlen", "+getrange", "+acl|whoami", "+acl|getuser")
+prefix = ["~app:*", "+@read", "+set", "+acl|whoami", "+acl|getuser"]
+if dryrun == "1":
+    prefix.append("+acl|dryrun")
+account("prefix", *prefix)
+
+resp("SET", "fixture:db", "zero")
+resp("SET", "fixture:text", "Aé😀01")
+resp("SET", "fixture:empty", "")
+resp("SET", "fixture:ttl", "timed", "PX", 86400000)
+resp("SET", "fixture:expired", "expired")
+resp("PEXPIREAT", "fixture:expired", 1)
+resp("SET", b"\xff\x00", b"01\x00\xff")
+resp("SET", "fixture:nul\x00key", "value\x00with NUL")
+resp("RPUSH", "fixture:list", "01", '{"n":1}', b"\xff\x00")
+resp("HSET", "fixture:hash", "match:*0", "01", "match:*1", b"\xff\x00", "match:other", "skip")
+resp("SADD", "fixture:set", "match:*0", "match:*1", "match:other", b"\xff\x00")
+resp("ZADD", "fixture:zset", "-inf", "low", "1.25", "0007", "1.25", "0010", "+inf", "high")
+resp("XADD", "fixture:stream", "1-0", "n", "01", "n", b"\xff\x00")
+resp("XADD", "fixture:stream", "2-0", "kind", "next")
+resp("XADD", "fixture:stream", "2-1", "n", "last")
+resp("XADD", "fixture:stream-edge", "1-18446744073709551615", "n", "first")
+resp("XADD", "fixture:stream-edge", "2-0", "n", "second")
+resp("SET", "app:*?[x]\\hit", "literal")
+resp("SET", "app:else", "decoy")
+for i in range(350):
+    resp("SET", f"walk:{i:03}", i)
+
+resp("RPUSH", "budget:list", *[bytes([97 + i]) * 307200 for i in range(5)])
+resp("RPUSH", "budget:oversized", "y" * 1100000, b"\xff" * 200)
+resp("HSET", "budget:wire", "large", "z" * (2 * 1024 * 1024 + 1))
+# Hashes must stay compact even when each value is large enough to hit the envelope cap.
+resp("CONFIG", "SET", "hash-max-ziplist-value", 400000)
+resp("HSET", "budget:hash", *[item for i in range(5) for item in (f"f{i}", chr(97 + i) * 307200)])
+resp("SADD", "budget:set", *range(150))
+resp("SELECT", 3)
+resp("SET", "fixture:db", "three")
+PY
+  then
+    echo "Could not seed the Redis fixture." >&2
+    return 1
+  fi
+}
+
+redis=$(docker run -d --rm --cidfile "$fixture_dir/redis.cid" --label db-work-fixture=1 -p 127.0.0.1::6379 "$redis_image" \
+  "$redis_command-server" "${redis_options[@]}")
+wait_redis "$redis"
+seed_redis "$redis" plain
+redis_address=$(docker port "$redis" 6379/tcp)
+export FIXTURE_REDIS_CONTAINER=$redis FIXTURE_REDIS_IMAGE=$redis_image
+export FIXTURE_REDIS_URI="redis://reader:fixture@$redis_address"
+export FIXTURE_REDIS_FULL_URI="redis://reader_full:fixture@$redis_address"
+export FIXTURE_REDIS_LIMITED_URI="redis://limited:fixture@$redis_address"
+export FIXTURE_REDIS_ADMIN_URI="redis://admin:fixture@$redis_address"
+export FIXTURE_REDIS_DEFAULT_URI="redis://$redis_address"
+export FIXTURE_REDIS_NARROW_URI="redis://narrow:fixture@$redis_address"
+export FIXTURE_REDIS_PREFIX_URI="redis://prefix:fixture@$redis_address"
+
+if [[ ${REDIS_TLS:-0} == 1 ]]; then
+  cert_dir="$fixture_dir"
+  (
+    umask 077
+    cd "$cert_dir"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=db-work fixture CA' -keyout ca.key -out ca.crt
+    openssl req -newkey rsa:2048 -nodes -subj '/CN=db-work fixture server' -keyout server.key -out server.csr
+    printf '%s\n' 'subjectAltName=IP:127.0.0.1' 'extendedKeyUsage=serverAuth' >server.ext
+    openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 1 -extfile server.ext -out server.crt
+    chmod 644 server.key server.crt ca.crt
+  ) >/dev/null 2>&1
+  redis_tls=$(docker run -d --rm --cidfile "$fixture_dir/redis-tls.cid" --label db-work-fixture=1 -p 127.0.0.1::6379 \
+    --mount "type=bind,src=$cert_dir/server.key,dst=/fixture-server.key,readonly" \
+    --mount "type=bind,src=$cert_dir/server.crt,dst=/fixture-server.crt,readonly" \
+    --mount "type=bind,src=$cert_dir/ca.crt,dst=/fixture-ca.crt,readonly" "$redis_image" \
+    "$redis_command-server" "${redis_options[@]}" --port 0 --tls-port 6379 --tls-auth-clients no \
+    --tls-key-file /fixture-server.key --tls-cert-file /fixture-server.crt --tls-ca-cert-file /fixture-ca.crt)
+  wait_redis "$redis_tls" --tls --cacert /fixture-ca.crt
+  seed_redis "$redis_tls" tls --tls --cacert /fixture-ca.crt
+  export FIXTURE_REDIS_TLS_URI="rediss://reader_full:fixture@$(docker port "$redis_tls" 6379/tcp)/3"
+  export FIXTURE_REDIS_CA="$cert_dir/ca.crt"
+fi
+
+"$@" <&0 &
+child=$!
+wait "$child"

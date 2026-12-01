@@ -12,8 +12,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - run: test "${GITHUB_REF_NAME#v}" = "$(tr -d '[:space:]' < VERSION)" || { echo "Tag $GITHUB_REF_NAME does not match VERSION"; exit 1; }
       - run: go test ./...
-      - run: VERSION="${GITHUB_REF_NAME#v}" scripts/build.sh
+      - run: scripts/build.sh
       - run: gh release create "$GITHUB_REF_NAME" --draft --title "db-work ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md dist/*.zip dist/SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

@@ -9,7 +9,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -18,16 +20,18 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
 
 var (
-	binPath  string
-	peerBin  string
-	binVer   string
-	isV3     bool
-	repoRoot string
+	binPath     string
+	peerBin     string
+	binVer      string
+	isV3        bool
+	repoRoot    string
+	issuedPorts sync.Map
 )
 
 func TestMain(m *testing.M) {
@@ -77,11 +81,28 @@ func baseEnv(home string, port int) []string {
 	return append(env, "DB_WORK_HOME="+home, "DB_WORK_PORT="+strconv.Itoa(port))
 }
 
-func freePort(t testing.TB) int {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+// A service binds its port in a subprocess after the original listener is closed.
+func listenTestPort(t testing.TB) *net.TCPListener {
+	t.Helper()
+	for {
+		port := 20000 + rand.IntN(10000)
+		if _, used := issuedPorts.LoadOrStore(port, struct{}{}); used {
+			continue
+		}
+		l, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
+		if errors.Is(err, syscall.EADDRINUSE) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
 	}
+}
+
+func freePort(t testing.TB) int {
+	t.Helper()
+	l := listenTestPort(t)
 	defer l.Close()
 	return l.Addr().(*net.TCPAddr).Port
 }

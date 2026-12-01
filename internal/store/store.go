@@ -1,5 +1,5 @@
 // Package store keeps dashboard targets, history, checks and settings in personal.sqlite, with the
-// schema and JSON layout 2.0.1 uses, so either version can read the other's file.
+// schema and JSON layout 2.0.1 uses.
 package store
 
 import (
@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -22,13 +23,15 @@ import (
 	"github.com/KingPin-1/db-work/internal/engine"
 	"github.com/KingPin-1/db-work/internal/input"
 	"github.com/KingPin-1/db-work/internal/jsv"
+	"github.com/KingPin-1/db-work/internal/redis"
+	"github.com/KingPin-1/db-work/internal/redisuri"
 	"github.com/KingPin-1/db-work/internal/werr"
 )
 
 const schema = `PRAGMA journal_mode=WAL;
       CREATE TABLE IF NOT EXISTS targets(alias TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, started INTEGER, command TEXT, target TEXT,
-        outcome TEXT DEFAULT 'running', duration INTEGER, rows INTEGER);
+        outcome TEXT DEFAULT 'running', duration INTEGER, rows INTEGER, database TEXT);
       UPDATE history SET outcome='interrupted' WHERE outcome='running';
       CREATE INDEX IF NOT EXISTS history_started ON history(started);
       CREATE TABLE IF NOT EXISTS disabled(alias TEXT PRIMARY KEY);
@@ -40,6 +43,7 @@ type Store struct {
 	DB      *sql.DB
 	Home    string
 	Process func(string) (string, bool)
+	aliasMu sync.Mutex
 	// Now is replaceable in tests.
 	Now func() time.Time
 }
@@ -57,6 +61,17 @@ func Open(home string, process func(string) (string, bool)) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, err
+	}
+	var hasDatabase bool
+	if err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM pragma_table_info('history') WHERE name='database')`).Scan(&hasDatabase); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if !hasDatabase {
+		if _, err := db.Exec("ALTER TABLE history ADD COLUMN database TEXT"); err != nil {
+			db.Close()
+			return nil, err
+		}
 	}
 	return &Store{DB: db, Home: home, Process: process, Now: time.Now}, nil
 }
@@ -199,6 +214,8 @@ func truthy(v any) bool {
 
 // SetDisabled switches a target off or on for agents without touching its credentials.
 func (s *Store) SetDisabled(alias any, disabled bool) (*jsv.Object, error) {
+	s.aliasMu.Lock()
+	defer s.aliasMu.Unlock()
 	base, err := s.Config()
 	if err != nil {
 		return nil, err
@@ -314,10 +331,85 @@ func uriMatchesEngine(uri, engineName any) bool {
 	if !ok {
 		return false
 	}
-	if engineName == "mongo" {
+	switch engineName {
+	case "mongo":
 		return mongoURIPattern.MatchString(s)
+	case "postgres":
+		return pgURIPattern.MatchString(s)
+	default:
+		return false
 	}
-	return pgURIPattern.MatchString(s)
+}
+
+func isRedisURI(uri any) bool {
+	s, _ := uri.(string)
+	scheme, _, found := strings.Cut(jsv.Trim(s), ":")
+	return found && (strings.EqualFold(scheme, "redis") || strings.EqualFold(scheme, "rediss"))
+}
+
+const redisDatabaseMessage = "Enter a Redis database index from 0 to 2147483647 without leading zeroes."
+
+func checkCredentials(in *jsv.Object, allowEnv bool) error {
+	uri, supplied := in.Get("uri")
+	uriEnv, _ := in.Get("uri_env")
+	engineName := in.Str("engine")
+	redisScheme := isRedisURI(uri)
+	if engineName != "redis" && !redisScheme {
+		if err := checkEnvKey(uriEnv, allowEnv); err != nil {
+			return err
+		}
+		if truthy(uri) && !allowEnv {
+			return checkRemoteURI(uri)
+		}
+		return nil
+	}
+	if supplied {
+		raw, _ := uri.(string)
+		if !redisScheme && (mongoURIPattern.MatchString(raw) || pgURIPattern.MatchString(raw)) {
+			return werr.Input("URI must match the selected engine.")
+		}
+		if !validRedisURI(raw) {
+			if !allowEnv {
+				return werr.New("FORBIDDEN", "This Redis URI is not allowed from another computer.")
+			}
+			return werr.Input("Invalid private Redis connection URI.")
+		}
+		if engineName != "redis" {
+			return werr.Input("URI must match the selected engine.")
+		}
+	}
+	if err := checkEnvKey(uriEnv, allowEnv); err != nil {
+		return err
+	}
+	if db, present := in.Get("database"); present && !validRedisDatabase(db) {
+		return werr.Input(redisDatabaseMessage)
+	}
+	if supplied {
+		ep, _ := redisuri.Parse(in.Str("uri"))
+		if _, err := ep.Database(in.Str("database")); err != nil {
+			return werr.New("CONFIG_ERROR", err.Error())
+		}
+	}
+	return nil
+}
+
+func redisDraftDatabase(uri, database any, hasDB bool, oldEntry *jsv.Object) (any, bool) {
+	if raw, ok := uri.(string); ok && raw != "" {
+		ep, _ := redisuri.Parse(raw)
+		if ep.PathDB != "" {
+			return ep.PathDB, true
+		}
+	}
+	if hasDB {
+		return database, true
+	}
+	return oldEntry.Get("database")
+}
+
+func validRedisDatabase(database any) bool {
+	db, _ := database.(string)
+	_, ok := redisuri.DBIndex(db)
+	return ok
 }
 
 func newID() string {
@@ -346,11 +438,13 @@ func callerEnv(base *config.Base, v any) {
 
 // SaveOptions control Save: test runs a doctor check first; allowEnv permits env-key credentials.
 type SaveOptions struct {
-	Test     bool
-	AllowEnv bool
+	Test      bool
+	AllowEnv  bool
+	importing bool
+	disabled  *bool
 }
 
-// Save adds or edits a dashboard target. The connection check runs first, then the row is written
+// Save adds, edits or renames a dashboard target. The connection check runs first, then the row is written
 // only if nobody changed it meanwhile; the compare and the write are one transaction.
 func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv.Object, error) {
 	alias, _ := in.Get("alias")
@@ -360,20 +454,29 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	uriEnv, _ := in.Get("uri_env")
 	editV, _ := in.Get("edit")
 	edit := truthy(editV)
-	if err := checkEnvKey(uriEnv, opt.AllowEnv); err != nil {
-		return nil, err
-	}
-	if truthy(uri) && !opt.AllowEnv {
-		if err := checkRemoteURI(uri); err != nil {
-			return nil, err
-		}
-	}
 	envV, hasEnvironment := in.Get("environment")
 	environment := config.NormalizeEnvironment(envV)
 	aliasStr, isStr := alias.(string)
 	if !isStr || jsv.Trim(aliasStr) == "" || jsv.UTF16Len(aliasStr) > 160 {
 		return nil, werr.Input("Enter a target alias.")
 	}
+	source := aliasStr
+	if in.Has("rename_from") {
+		source = in.Str("rename_from")
+		if editV != true || jsv.Trim(source) == "" || source == aliasStr {
+			return nil, werr.Input("Renaming requires edit and a different existing alias.")
+		}
+	}
+	renaming := source != aliasStr
+	if (!edit || renaming) && strings.HasPrefix(aliasStr, "-") {
+		return nil, werr.Input("Target alias cannot start with a hyphen.")
+	}
+	if hasEngine || !edit {
+		if err := checkCredentials(in, opt.AllowEnv); err != nil {
+			return nil, err
+		}
+	}
+	before, hadRow := s.rowValue(source)
 	base, err := s.Config()
 	if err != nil {
 		return nil, err
@@ -383,7 +486,7 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	}
 	var oldConn *jsv.Object
 	var oldEntry *jsv.Object
-	if e, ok := base.Config.Targets.Get(aliasStr); ok {
+	if e, ok := base.Config.Targets.Get(source); ok {
 		oldEntry = e.(*jsv.Object)
 		c, _ := base.Config.Connections.Get(config.PropertyKey(oldEntry.Get("connection")))
 		oldConn, _ = c.(*jsv.Object)
@@ -391,15 +494,32 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	if edit && oldEntry == nil {
 		return nil, werr.Input("Target no longer exists.")
 	}
-	if !edit && oldEntry != nil {
+	if renaming && !hadRow {
+		return nil, werr.Input("Rename this connection in config.json.")
+	}
+	if (!edit || renaming) && base.Config.Targets.Has(aliasStr) {
 		return nil, werr.Input("Alias already exists. Use edit to change it.")
 	}
-	before, hadRow := s.rowValue(aliasStr)
 	var previous *jsv.Object
 	if hadRow {
 		if p, err := jsv.Parse(before); err == nil {
 			previous, _ = jsv.Reorder(p).(*jsv.Object)
 		}
+	}
+	if edit && !hasEngine {
+		engineV, hasEngine = oldConn.Get("engine")
+		if err := checkCredentials(in.Clone().Set("engine", engineV), opt.AllowEnv); err != nil {
+			return nil, err
+		}
+	}
+	if edit && !opt.importing && !hasDB && oldConn.Str("engine") == engineV && engineV != "redis" {
+		database, hasDB = oldEntry.Get("database")
+	}
+	if renaming {
+		if !hasEnvironment {
+			environment, hasEnvironment = oldEntry.Get("environment")
+		}
+		base.Config.Targets.Delete(source)
 	}
 	id := newID()
 	if previous != nil && previous.Has("id") {
@@ -410,7 +530,7 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	hasSaved := false
 	switch {
 	case truthy(uri):
-		if !uriMatchesEngine(uri, engineV) {
+		if engineV != "redis" && !uriMatchesEngine(uri, engineV) {
 			return nil, werr.Input("URI must match the selected engine.")
 		}
 		if hasEngine {
@@ -442,6 +562,13 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	if oldEntry != nil {
 		target = oldEntry.Clone()
 	}
+	if conn.Str("engine") == "redis" && !opt.importing {
+		var oldRedisEntry *jsv.Object
+		if oldConn.Str("engine") == "redis" {
+			oldRedisEntry = oldEntry
+		}
+		database, hasDB = redisDraftDatabase(uri, database, hasDB, oldRedisEntry)
+	}
 	setOrDelete(target, "database", database, hasDB)
 	setOrDelete(target, "environment", environment, hasEnvironment && environment != nil)
 	if oldEntry != nil {
@@ -459,18 +586,25 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 	if _, err := config.Validate(configTree(base.Config)); err != nil {
 		return nil, err
 	}
-	if opt.Test && (truthy(uri) || edit) {
-		check, err := s.Run(ctx, []string{"doctor", aliasStr}, func() (*config.Base, error) { return base, nil }, nil, true, false)
-		if err != nil {
-			return nil, err
+	var pendingCheck *checkRecord
+	needsRenameCheck := renaming && (truthy(uri) || truthy(uriEnv) || target.Str("database") != oldEntry.Str("database"))
+	if opt.Test && (needsRenameCheck || !renaming && (truthy(uri) || edit)) {
+		started := s.nowMS()
+		var id int64
+		if !renaming {
+			id = s.startHistory(started, "doctor", aliasStr)
 		}
+		check := engine.CheckTarget(ctx, base, aliasStr)
+		record := s.completeHistory(id, started, check)
+		record.detail = string(jsv.Marshal(CheckSummary(check)))
+		pendingCheck = &record
 		if ok, _ := check.Get("ok"); ok != true {
 			e, _ := check.Get("error")
 			eo := e.(*jsv.Object)
 			return nil, werr.New(eo.Str("code"), eo.Str("message"))
 		}
 	}
-	if err := s.saveIfUnchanged(ctx, aliasStr, before, hadRow, string(jsv.Marshal(item))); err != nil {
+	if err := s.saveWithCheck(ctx, aliasStr, source, before, hadRow, string(jsv.Marshal(item)), pendingCheck, opt.disabled); err != nil {
 		return nil, err
 	}
 	out := jsv.Obj("alias", aliasStr)
@@ -489,13 +623,21 @@ func (s *Store) Save(ctx context.Context, in *jsv.Object, opt SaveOptions) (*jsv
 // saveIfUnchanged writes the row only if it still matches the snapshot taken before the connection
 // check; the compare and the write are one transaction.
 func (s *Store) saveIfUnchanged(ctx context.Context, alias, before string, hadRow bool, value string) error {
+	return s.saveWithCheck(ctx, alias, alias, before, hadRow, value, nil, nil)
+}
+
+func (s *Store) saveWithCheck(ctx context.Context, alias, source, before string, hadRow bool, value string, check *checkRecord, disabled *bool) error {
+	if source != alias {
+		s.aliasMu.Lock()
+		defer s.aliasMu.Unlock()
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	var now string
-	err = tx.QueryRow("SELECT value FROM targets WHERE alias=?", alias).Scan(&now)
+	err = tx.QueryRow("SELECT value FROM targets WHERE alias=?", source).Scan(&now)
 	exists := err == nil
 	if err != nil && err != sql.ErrNoRows {
 		return err
@@ -503,10 +645,65 @@ func (s *Store) saveIfUnchanged(ctx context.Context, alias, before string, hadRo
 	if exists != hadRow || now != before {
 		return werr.Input("Target changed during setup. Refresh and retry.")
 	}
-	if _, err := tx.Exec("INSERT OR REPLACE INTO targets VALUES (?, ?)", alias, value); err != nil {
+	if source != alias {
+		if err := s.renameTarget(tx, source, alias, value, check == nil); err != nil {
+			return err
+		}
+	} else if _, err := tx.Exec("INSERT OR REPLACE INTO targets VALUES (?, ?)", alias, value); err != nil {
 		return err
 	}
+	if disabled != nil {
+		statement := "DELETE FROM disabled WHERE alias=?"
+		if *disabled {
+			statement = "INSERT OR IGNORE INTO disabled VALUES (?)"
+		}
+		if _, err := tx.Exec(statement, alias); err != nil {
+			return err
+		}
+	}
+	if check != nil {
+		if _, err := tx.Exec(writeCheck, alias, check.started, check.outcome, check.duration, check.detail); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+func (s *Store) renameTarget(tx *sql.Tx, source, alias, value string, keepCheck bool) error {
+	base, err := config.Load(s.Home, true, s.Process)
+	if err != nil {
+		return err
+	}
+	var taken bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM targets WHERE alias=?)", alias).Scan(&taken); err != nil {
+		return err
+	}
+	if taken || base.Config.Targets.Has(alias) {
+		return werr.Input("Alias already exists. Use edit to change it.")
+	}
+	if _, err := tx.Exec("UPDATE targets SET alias=?, value=? WHERE alias=?", alias, value, source); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("DELETE FROM disabled WHERE alias=?", alias); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO disabled SELECT ? FROM disabled WHERE alias=?", alias, source); err != nil {
+		return err
+	}
+	if !base.Config.Targets.Has(source) {
+		if _, err := tx.Exec("DELETE FROM disabled WHERE alias=?", source); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("DELETE FROM checks WHERE alias=?", alias); err != nil {
+		return err
+	}
+	if keepCheck {
+		_, err = tx.Exec("UPDATE checks SET alias=? WHERE alias=?", alias, source)
+	} else {
+		_, err = tx.Exec("DELETE FROM checks WHERE alias=?", source)
+	}
+	return err
 }
 
 func setOrDelete(o *jsv.Object, k string, v any, has bool) {
@@ -565,6 +762,9 @@ func (s *Store) CredentialURI(base *config.Base, conn *config.Connection, connOb
 			return uri + sep + "sslmode=require"
 		}
 		return uri
+	}
+	if conn.Engine != "postgres" {
+		return ""
 	}
 	user, pass := value(conn.UserEnv), value(conn.PasswordEnv)
 	if user == "" || pass == "" {
@@ -628,7 +828,11 @@ func (s *Store) Export(callerEnvV any) (*jsv.Object, []any, error) {
 	var targets, missing []any
 	for _, alias := range jsv.JSOrder(base.Config.Targets.Keys()) {
 		t, c, co := resolve(base, alias)
-		item := jsv.Obj("alias", alias, "engine", t.Engine, "database", t.Database, "environment", t.Environment)
+		item := jsv.Obj("alias", alias, "engine", t.Engine)
+		if t.Database != "" {
+			item.Set("database", t.Database)
+		}
+		item.Set("environment", t.Environment)
 		if disabled[alias] {
 			item.Set("disabled", true)
 		}
@@ -726,7 +930,8 @@ func (s *Store) importOne(ctx context.Context, eo *jsv.Object, alias string, exi
 	}
 	uri, _ := eo.Get("uri")
 	uriEnv, _ := eo.Get("uri_env")
-	if !truthy(uri) && !truthy(uriEnv) {
+	redis := eo.Str("engine") == "redis" || isRedisURI(uri)
+	if !truthy(uri) && !truthy(uriEnv) && !(redis && eo.Has("uri")) {
 		return nil, werr.Input("Imported target has no URI or environment variable.")
 	}
 	in := jsv.Obj("alias", alias)
@@ -735,25 +940,42 @@ func (s *Store) importOne(ctx context.Context, eo *jsv.Object, alias string, exi
 			in.Set(k, v)
 		}
 	}
-	if truthy(uri) {
+	if redis {
+		for _, key := range []string{"uri", "uri_env"} {
+			if v, ok := eo.Get(key); ok {
+				in.Set(key, v)
+			}
+		}
+	} else if truthy(uri) {
 		in.Set("uri", uri)
 	} else {
 		in.Set("uri_env", uriEnv)
 	}
 	in.Set("edit", exists)
-	if _, err := s.Save(ctx, in, SaveOptions{Test: false, AllowEnv: opt.AllowEnv}); err != nil {
-		return nil, err
+	saveOpt := SaveOptions{AllowEnv: opt.AllowEnv, importing: true}
+	disabled, _ := eo.Get("disabled")
+	if disabled == true || exists && !opt.KeepDisabled {
+		value := disabled == true
+		saveOpt.disabled = &value
 	}
-	if d, _ := eo.Get("disabled"); d == true {
-		s.DB.Exec("INSERT OR IGNORE INTO disabled VALUES (?)", alias)
-	} else if exists && !opt.KeepDisabled {
-		s.DB.Exec("DELETE FROM disabled WHERE alias=?", alias)
+	if _, err := s.Save(ctx, in, saveOpt); err != nil {
+		return nil, err
 	}
 	res := jsv.Obj("alias", alias, "result", map[bool]string{true: "replaced", false: "imported"}[exists])
 	if !truthy(uri) {
 		res.Set("needs_env", uriEnv)
 	}
 	return res, nil
+}
+
+const writeCheck = "INSERT OR REPLACE INTO checks VALUES (?,?,?,?,?)"
+
+const writeDashboardCheck = `INSERT OR REPLACE INTO checks
+	SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM targets WHERE alias=? AND value=?)`
+
+type checkRecord struct {
+	started, duration int64
+	outcome, detail   string
 }
 
 // Run executes one investigation command, recording it in history (and in checks for doctor).
@@ -771,10 +993,11 @@ func (s *Store) Run(ctx context.Context, args []string, getConfig engine.GetConf
 	if len(args) > 0 {
 		cmd = args[0]
 	}
-	res, err := s.DB.Exec("INSERT INTO history(started,command,target) VALUES (?,?,?)", int64(started), cmd, alias)
-	var id int64
-	if err == nil {
-		id, _ = res.LastInsertId()
+	id := s.startHistory(started, cmd, alias)
+	var checkedRow string
+	var dashboardCheck bool
+	if cmd == "doctor" && hasAlias {
+		checkedRow, dashboardCheck = s.rowValue(alias)
 	}
 	blocked := !allowDisabled && hasAlias && s.disabledSet()[alias]
 	get := getConfig
@@ -784,25 +1007,55 @@ func (s *Store) Run(ctx context.Context, args []string, getConfig engine.GetConf
 		}
 	}
 	if inputText == nil {
-		inputText = func(name string) (string, error) { return input.ReadText(name, nil) }
+		inputText = func(_, name string) (string, error) { return input.ReadText(name, nil) }
 	}
 	env := engine.Execute(ctx, args, get, inputText, withDetail)
+	check := s.completeHistory(id, started, env)
+	if cmd == "doctor" && hasAlias && !blocked && check.outcome != "UNKNOWN_TARGET" {
+		check.detail = string(jsv.Marshal(CheckSummary(env)))
+		if dashboardCheck {
+			s.DB.Exec(writeDashboardCheck, alias, check.started, check.outcome, check.duration, check.detail, alias, checkedRow)
+		} else {
+			s.DB.Exec(writeCheck, alias, check.started, check.outcome, check.duration, check.detail)
+		}
+	}
+	return env, nil
+}
+
+func (s *Store) startHistory(started float64, command, alias string) int64 {
+	res, err := s.DB.Exec("INSERT INTO history(started,command,target) VALUES (?,?,?)", int64(started), command, alias)
+	if err != nil {
+		return 0
+	}
+	id, _ := res.LastInsertId()
+	return id
+}
+
+func (s *Store) completeHistory(id int64, started float64, env *jsv.Object) checkRecord {
 	duration := int64(s.nowMS() - started)
 	outcome := "ok"
 	if ok, _ := env.Get("ok"); ok != true {
 		e, _ := env.Get("error")
 		outcome = e.(*jsv.Object).Str("code")
 	}
+	check := checkRecord{started: int64(started), duration: duration, outcome: outcome}
+	if id == 0 {
+		return check
+	}
 	count, _ := env.Get("count")
-	s.DB.Exec("UPDATE history SET outcome=?,duration=?,rows=? WHERE id=?", outcome, duration, int64(count.(float64)), id)
+	var database any
+	targetValue, _ := env.Get("target")
+	if t, ok := targetValue.(*jsv.Object); ok && t.Str("engine") == "redis" {
+		if db := t.Str("database"); db != "" {
+			database = db
+		}
+	}
+	s.DB.Exec("UPDATE history SET outcome=?,duration=?,rows=?,database=? WHERE id=?", outcome, duration, int64(count.(float64)), database, id)
 	// A mistyped command can put query text where the alias belongs; history keeps only real aliases.
 	if outcome == "UNKNOWN_TARGET" {
 		s.DB.Exec("UPDATE history SET target='' WHERE id=?", id)
 	}
-	if cmd == "doctor" && hasAlias && !blocked && outcome != "UNKNOWN_TARGET" {
-		s.DB.Exec("INSERT OR REPLACE INTO checks VALUES (?,?,?,?,?)", alias, int64(started), outcome, duration, string(jsv.Marshal(CheckSummary(env))))
-	}
-	return env, nil
+	return check
 }
 
 // TestDraft checks connection details from the Add/Edit dialog without saving or recording them.
@@ -812,13 +1065,8 @@ func (s *Store) TestDraft(ctx context.Context, in *jsv.Object, allowEnv bool) (*
 	database, hasDB := in.Get("database")
 	uri, _ := in.Get("uri")
 	uriEnv, _ := in.Get("uri_env")
-	if err := checkEnvKey(uriEnv, allowEnv); err != nil {
+	if err := checkCredentials(in, allowEnv); err != nil {
 		return nil, err
-	}
-	if truthy(uri) && !allowEnv {
-		if err := checkRemoteURI(uri); err != nil {
-			return nil, err
-		}
 	}
 	base, err := s.Config()
 	if err != nil {
@@ -830,7 +1078,7 @@ func (s *Store) TestDraft(ctx context.Context, in *jsv.Object, allowEnv bool) (*
 	conn := jsv.NewObject()
 	switch {
 	case truthy(uri):
-		if !uriMatchesEngine(uri, engineV) {
+		if engineV != "redis" && !uriMatchesEngine(uri, engineV) {
 			return nil, werr.Input("URI must match the selected engine.")
 		}
 		if hasEngine {
@@ -854,12 +1102,27 @@ func (s *Store) TestDraft(ctx context.Context, in *jsv.Object, allowEnv bool) (*
 		}
 		conn = co
 	}
+	if conn.Str("engine") == "redis" {
+		var oldEntry *jsv.Object
+		if a := in.Str("alias"); base.Config.Targets.Has(a) {
+			t, _, _ := resolve(base, a)
+			if t.Engine == "redis" {
+				existing, _ := base.Config.Targets.Get(a)
+				oldEntry = existing.(*jsv.Object)
+			}
+		}
+		database, hasDB = redisDraftDatabase(uri, database, hasDB, oldEntry)
+	}
 	envV, _ := in.Get("environment")
 	if !truthy(envV) {
 		envV = "local"
 	}
-	base.Config.Connections.Set("draft-connection", conn)
-	draft := jsv.Obj("connection", "draft-connection")
+	draftConnection := "draft-connection"
+	if conn.Str("engine") == "redis" && base.Config.Connections.Has(draftConnection) {
+		draftConnection += "-" + newID()
+	}
+	base.Config.Connections.Set(draftConnection, conn)
+	draft := jsv.Obj("connection", draftConnection)
 	if hasDB {
 		draft.Set("database", database)
 	}
@@ -868,7 +1131,7 @@ func (s *Store) TestDraft(ctx context.Context, in *jsv.Object, allowEnv bool) (*
 	if _, err := config.Validate(configTree(base.Config)); err != nil {
 		return nil, err
 	}
-	env := engine.Execute(ctx, []string{"doctor", "draft:test"}, func() (*config.Base, error) { return base, nil }, func(name string) (string, error) { return input.ReadText(name, nil) }, false)
+	env := engine.CheckTarget(ctx, base, "draft:test")
 	env.Set("check", CheckSummary(env))
 	return env, nil
 }
@@ -913,7 +1176,29 @@ func (s *Store) TargetsView(only string, hasOnly bool) ([]any, error) {
 		t, c, co := resolve(base, alias)
 		item := saved[alias]
 		uri := s.CredentialURI(base, c, co, t)
+		var problem string
+		configured := t.Database
+		if t.Engine == "redis" && uri != "" {
+			ep, err := redisuri.Parse(uri)
+			if err != nil {
+				problem = err.Error()
+				t.Database = ""
+			} else if problem = ep.IndexConflict(t.Database); problem != "" {
+				t.Database = ""
+			} else {
+				t.Database, _ = ep.Database(t.Database)
+			}
+		}
 		row := t.Object()
+		if t.Engine == "redis" {
+			row.Set("configured_database", nil)
+			if configured != "" {
+				row.Set("configured_database", configured)
+			}
+		}
+		if problem != "" {
+			row.Set("problem", problem)
+		}
 		project := "other"
 		if i := strings.IndexByte(alias, ':'); i >= 0 {
 			project = alias[:i]
@@ -938,14 +1223,11 @@ func (s *Store) TargetsView(only string, hasOnly bool) ([]any, error) {
 			}
 		}
 		row.Set("credential_set", uri != "")
-		if uri != "" {
+		row.Set("host", nil)
+		if c.Engine != "redis" || validRedisURI(uri) {
 			if h, ok := hostOf(uri); ok {
 				row.Set("host", h)
-			} else {
-				row.Set("host", nil)
 			}
-		} else {
-			row.Set("host", nil)
 		}
 		if created, ok := item.Get("created"); item != nil && ok && created != nil {
 			row.Set("created", created)
@@ -998,6 +1280,45 @@ func hostOf(uri string) (string, bool) {
 	return after, hostChars.MatchString(after)
 }
 
+func validRedisURI(uri string) bool {
+	_, err := redisuri.Parse(uri)
+	return err == nil
+}
+
+func redisURIChange(mine, incoming string, sameEngine bool) string {
+	if mine == "" {
+		return "Different URI: yours has no credential set"
+	}
+	if !sameEngine {
+		return "Different URI: credentials"
+	}
+	a, errA := redisuri.Parse(mine)
+	b, errB := redisuri.Parse(incoming)
+	if errA != nil || errB != nil {
+		return "Different URI: yours is invalid"
+	}
+	var changed []string
+	if a.Host != b.Host || a.Port != b.Port {
+		changed = append(changed, "host")
+	}
+	if (a.HasAuth || b.HasAuth) && a.Username != b.Username {
+		changed = append(changed, "user")
+	}
+	if a.TLS != b.TLS {
+		changed = append(changed, "TLS")
+	}
+	if a.PathDB != b.PathDB {
+		changed = append(changed, "database index in URI")
+	}
+	if a.HasAuth != b.HasAuth || a.Password != b.Password {
+		changed = append(changed, "credentials")
+	}
+	if len(changed) == 0 {
+		return "Different URI: spelling"
+	}
+	return "Different URI: " + strings.Join(changed, ", ")
+}
+
 var uriParts = regexp.MustCompile(`(?i)^([a-z+]+)://(?:([^:@/]*)(?::[^@/]*)?@)?([^/?#]+)(/[^?#]*)?(\?[^#]*)?`)
 
 // ImportPreview compares a connections file with the current targets without saving anything.
@@ -1044,12 +1365,22 @@ func (s *Store) ImportPreview(file any, allowEnv bool) ([]any, error) {
 		}
 		uri, _ := eo.Get("uri")
 		uriEnv, _ := eo.Get("uri_env")
+		redis := eng == "redis" || isRedisURI(uri)
+		if redis {
+			if eng == "redis" && !validRedisDatabase(db) {
+				shown.Set("database", nil)
+			}
+			if err := checkCredentials(eo, allowEnv); err != nil {
+				out = append(out, with("invalid", []any{err.(*werr.Error).Message}, "omit"))
+				continue
+			}
+		}
 		_, dbStr := db.(string)
-		if alias == "" || (eng != "mongo" && eng != "postgres") || !dbStr || !(truthy(uri) || truthy(uriEnv)) {
+		if alias == "" || (eng != "mongo" && eng != "postgres" && eng != "redis") || (eng != "redis" && !dbStr) || !(truthy(uri) || truthy(uriEnv)) {
 			out = append(out, with("invalid", []any{"This entry is incomplete and cannot be imported."}, "omit"))
 			continue
 		}
-		if truthy(uri) && !allowEnv {
+		if !redis && truthy(uri) && !allowEnv {
 			if err := checkRemoteURI(uri); err != nil {
 				out = append(out, with("invalid", []any{err.(*werr.Error).Message}, "omit"))
 				continue
@@ -1087,7 +1418,12 @@ func (s *Store) ImportPreview(file any, allowEnv bool) ([]any, error) {
 		if t.Engine != eng {
 			changes = append(changes, "Engine: "+t.Engine+" → "+config.PropertyKey(eng, true))
 		}
-		if t.Database != db {
+		if eng == "redis" && !eo.Has("database") {
+			db = ""
+		}
+		if t.Database != db && (eng == "redis" || t.Engine == "redis") {
+			changes = append(changes, "Database index differs")
+		} else if t.Database != db {
 			changes = append(changes, "Database: "+t.Database+" → "+config.PropertyKey(db, true))
 		}
 		shownEnv, _ := shown.Get("environment")
@@ -1099,7 +1435,9 @@ func (s *Store) ImportPreview(file any, allowEnv bool) ([]any, error) {
 			changes = append(changes, "URI not compared from another computer")
 		} else if truthy(uri) {
 			mine := s.CredentialURI(base, c, co, t)
-			if mine != uri {
+			if mine != uri && (eng == "redis" || t.Engine == "redis") {
+				changes = append(changes, redisURIChange(mine, config.PropertyKey(uri, true), eng == t.Engine))
+			} else if mine != uri {
 				var a, b *parts
 				var err error
 				if mine != "" {
@@ -1165,16 +1503,19 @@ func decodeURIComponent(s string) (string, error) {
 }
 
 type historyRow struct {
-	id                       int64
-	started                  float64
-	command, target, outcome sql.NullString
-	duration, rows           sql.NullFloat64
+	id                                 int64
+	started                            float64
+	command, target, outcome, database sql.NullString
+	duration, rows                     sql.NullFloat64
 }
 
 func (r historyRow) object(withID bool) *jsv.Object {
 	o := jsv.NewObject()
 	if withID {
 		o.Set("id", float64(r.id))
+	}
+	if r.database.Valid {
+		o.Set("database", r.database.String)
 	}
 	o.Set("started", r.started).Set("command", nullStr(r.command)).Set("target", nullStr(r.target)).Set("outcome", nullStr(r.outcome)).Set("duration", nullNum(r.duration)).Set("rows", nullNum(r.rows))
 	return o
@@ -1206,7 +1547,7 @@ func (s *Store) Stats(rangeName, target, command, tz string) (*jsv.Object, error
 		clauses = append(clauses, "command = ?")
 		values = append(values, command)
 	}
-	rows, err := s.DB.Query("SELECT started, command, target, outcome, duration, rows FROM history WHERE "+strings.Join(clauses, " AND ")+" ORDER BY started", values...)
+	rows, err := s.DB.Query("SELECT started, command, target, outcome, duration, rows, database FROM history WHERE "+strings.Join(clauses, " AND ")+" ORDER BY started", values...)
 	if err != nil {
 		return nil, err
 	}
@@ -1214,7 +1555,7 @@ func (s *Store) Stats(rangeName, target, command, tz string) (*jsv.Object, error
 	for rows.Next() {
 		var r historyRow
 		var started sql.NullFloat64
-		rows.Scan(&started, &r.command, &r.target, &r.outcome, &r.duration, &r.rows)
+		rows.Scan(&started, &r.command, &r.target, &r.outcome, &r.duration, &r.rows, &r.database)
 		r.started = started.Float64
 		all = append(all, r)
 	}
@@ -1359,7 +1700,7 @@ func (s *Store) History(q url.Values) (*jsv.Object, error) {
 	if len(clauses) > 0 {
 		where = " WHERE " + strings.Join(clauses, " AND ")
 	}
-	rows, err := s.DB.Query("SELECT id, started, command, target, outcome, duration, rows FROM history"+where+" ORDER BY id DESC LIMIT 200", values...)
+	rows, err := s.DB.Query("SELECT id, started, command, target, outcome, duration, rows, database FROM history"+where+" ORDER BY id DESC LIMIT 200", values...)
 	if err != nil {
 		return nil, err
 	}
@@ -1367,7 +1708,7 @@ func (s *Store) History(q url.Values) (*jsv.Object, error) {
 	for rows.Next() {
 		var r historyRow
 		var started sql.NullFloat64
-		rows.Scan(&r.id, &started, &r.command, &r.target, &r.outcome, &r.duration, &r.rows)
+		rows.Scan(&r.id, &started, &r.command, &r.target, &r.outcome, &r.duration, &r.rows, &r.database)
 		r.started = started.Float64
 		list = append(list, r.object(true))
 	}
@@ -1383,6 +1724,56 @@ func (s *Store) History(q url.Values) (*jsv.Object, error) {
 func (s *Store) ClearHistory() { s.DB.Exec("DELETE FROM history WHERE outcome != 'running'") }
 
 var privilegedWarning = regexp.MustCompile(`(?i)privileged|elevated`)
+
+var redisSummaryVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+var redisSummaryIdentity = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,128}$`)
+
+const elevatedNotesWarning = "Target configuration identifies elevated credentials. Use a dedicated read role; the harness is not a privileged-account security boundary."
+
+func redisCheckSummary(row *jsv.Object, warnings []any) *jsv.Object {
+	var server, identity, assessment, nopass, noTouch any
+	product := row.Str("product")
+	if product == "Redis" || product == "Valkey" {
+		server = product
+		if version := row.Str("version"); redisSummaryVersion.MatchString(version) {
+			server = product + " " + version
+		}
+	}
+	if user := row.Str("identity"); redisSummaryIdentity.MatchString(user) {
+		identity = user
+	}
+	switch a := row.Str("acl_assessment"); a {
+	case "write_or_admin", "limited_rules", "unknown":
+		assessment = a
+	}
+	nopassValue, _ := row.Get("nopass")
+	if b, ok := nopassValue.(bool); ok {
+		nopass = b
+	}
+	noTouchValue, _ := row.Get("no_touch")
+	if b, ok := noTouchValue.(bool); ok {
+		noTouch = b
+	}
+	privileged := assessment == "write_or_admin"
+	safeWarnings := []any{}
+	for _, warning := range warnings {
+		switch warning {
+		case elevatedNotesWarning:
+			privileged = true
+			fallthrough
+		case "The account name is unavailable for display.",
+			"The default Redis account accepts connections without a password. Use a dedicated account with a password.",
+			"This Redis account accepts any password. Use a dedicated account with a password.",
+			"Privileged account detected. Redis ACLs allow a write or administrative command. Use a dedicated read account.",
+			"Redis write permissions could not be determined. Check this account's ACL rules with the database owner.",
+			"Reads may update Redis eviction metadata because CLIENT NO-TOUCH is unavailable to this connection.", redis.WarnKeyspace:
+			safeWarnings = append(safeWarnings, warning)
+		}
+	}
+	databases, _ := row.Get("databases")
+	return jsv.Obj("server", server, "identity", identity, "roles", []any{}, "read_only", nil, "databases", databases,
+		"acl_assessment", assessment, "nopass", nopass, "no_touch", noTouch, "privileged", privileged, "warnings", safeWarnings)
+}
 
 // CheckSummary keeps what the dashboard shows of a doctor result; error.detail is never stored.
 func CheckSummary(env *jsv.Object) *jsv.Object {
@@ -1406,14 +1797,14 @@ func CheckSummary(env *jsv.Object) *jsv.Object {
 		}
 	}
 	t, _ := env.Get("target")
-	isMongo := false
-	if to, ok := t.(*jsv.Object); ok {
-		isMongo = to.Str("engine") == "mongo"
+	target, _ := t.(*jsv.Object)
+	if target.Str("engine") == "redis" {
+		return redisCheckSummary(row, warnings)
 	}
 	var server, identity, readOnly any
 	roles := []any{}
 	version, _ := row.Get("version")
-	if isMongo {
+	if target.Str("engine") == "mongo" {
 		if truthy(version) {
 			server = "MongoDB " + config.PropertyKey(version, true)
 		}

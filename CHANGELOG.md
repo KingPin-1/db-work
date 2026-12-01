@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+
+- Standalone Redis 6.0+ and Valkey 7.2+ support through engine `redis`. List keys, inspect types and TTLs, count keys or elements, and read six built-in types with bounded pages and binary-safe JSON. The dashboard supports Redis setup, TLS and connection checks.
+- Redis targets can take their database index from the URI or default to 0. Use `--db N` for one read, list, inspect or count. Redis checks list indexes with keys when the account allows it.
+- Redis checks report what they can learn from the account's ACLs and whether reads may affect eviction metadata. Cluster and Sentinel are outside the supported scope. Use v3 for homes with Redis entries. Use a separate MongoDB and PostgreSQL home if you still run 2.0.1.
+- Redis `list` accepts `"details": true` to return each key's type, expiry and size with the key. An empty page that still has more to scan says so in a warning.
+- Redis URIs of the form `redis://NAME@host` are accepted and connect without signing in, as common Node and Python clients do. An unsupported server version error names the version found.
+- The dashboard previews the saved alias, project and environment. Edit Project or Alias to rename a dashboard connection. Its settings and last check move to the new name, and past activity keeps the old name.
+- `--file` and `--params-file` accept named pipes and process substitution such as `--file <(echo '{}')` for every engine.
+
+### Changed
+
+- New connection aliases cannot start with `-`, because the command line would read them as options. Existing aliases keep working.
+- A failed dashboard save no longer replaces the connection's last check. An edit that leaves the database field untouched keeps the stored name exactly.
+- History records the database index used for Redis calls in a new `database` column. 2.0.1 still opens the home, and its `history --json` shows `"database": null` on those rows.
+- Redis key lists return any key that fits the 1 MiB response, instead of reserving a fixed margin.
+
 ## 3.0.0
 
 db-work is now a single Go program per platform instead of a bundled Node.js runtime. The release ZIP is about 7 MB instead of 82 MB. It reads an existing `~/.db-work` unchanged (same `config.json`, `.env` and `personal.sqlite` schema), so 2.x can still read it after an upgrade. Command-line flags, envelope fields and error codes stay the same apart from the changes below.

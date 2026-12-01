@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KingPin-1/db-work/internal/ejson"
 	"github.com/KingPin-1/db-work/internal/jsv"
+	"github.com/KingPin-1/db-work/internal/redis"
 )
 
 // SafeText escapes terminal control characters for human output (tab and newline are kept).
@@ -114,8 +116,10 @@ func PrintResult(env *jsv.Object, asJSON bool, stdout, stderr io.Writer) {
 	cmd, _ := env.Get("command")
 	count, _ := env.Get("count")
 	line := SafeText(display(cmd)) + ": " + display(count) + " row(s)"
+	redisOutput := false
 	if t, _ := env.Get("target"); t != nil {
 		to := t.(*jsv.Object)
+		redisOutput = to.Str("engine") == "redis"
 		line += " — " + SafeText(to.Str("alias")) + " / " + SafeText(to.Str("database"))
 	}
 	fmt.Fprintln(stdout, line)
@@ -131,7 +135,15 @@ func PrintResult(env *jsv.Object, asJSON bool, stdout, stderr io.Writer) {
 	meta := metaV.(*jsv.Object)
 	if tr, _ := meta.Get("truncated"); tr == true {
 		reason, _ := meta.Get("truncation_reason")
-		fmt.Fprintln(stderr, "Results omitted: "+SafeText(display(reason))+". Narrow the projection or request the next page.")
+		if redisOutput {
+			fmt.Fprintln(stderr, "Results omitted: "+SafeText(display(reason))+".")
+			next, _ := env.Get("next")
+			for _, hint := range next.([]any) {
+				fmt.Fprintln(stderr, SafeText(display(hint)))
+			}
+		} else {
+			fmt.Fprintln(stderr, "Results omitted: "+SafeText(display(reason))+". Narrow the projection or request the next page.")
+		}
 	}
 	if mc, ok := meta.Get("matched_count"); ok {
 		fmt.Fprintln(stdout, "matched_count: "+SafeText(display(mc))+" (exact)")
@@ -151,4 +163,34 @@ func display(v any) string {
 		return "null"
 	}
 	return string(jsv.Marshal(v))
+}
+
+func encodeRedisRow(v any, sh *ejson.Shortener) any {
+	switch x := v.(type) {
+	case redis.Bytes:
+		maxText := 0
+		if sh != nil {
+			maxText = sh.Max
+		}
+		encoded, shortened := redis.EncodeBytes(x, maxText)
+		if shortened {
+			sh.Count++
+		}
+		return encoded
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = encodeRedisRow(item, sh)
+		}
+		return out
+	case *jsv.Object:
+		out := jsv.NewObject()
+		for _, k := range x.Keys() {
+			item, _ := x.Get(k)
+			out.Set(k, encodeRedisRow(item, sh))
+		}
+		return out
+	default:
+		return v
+	}
 }
