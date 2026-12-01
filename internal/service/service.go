@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -34,7 +35,7 @@ import (
 
 const historyDays = 90
 
-var investigation = map[string]bool{"targets": true, "doctor": true, "list": true, "inspect": true, "find": true, "aggregate": true, "count": true, "sql": true, "explain": true}
+var investigation = map[string]bool{"targets": true, "doctor": true, "list": true, "inspect": true, "find": true, "aggregate": true, "count": true, "sql": true, "explain": true, "read": true}
 
 // csp allows only this origin; inline style attributes in the page need 'unsafe-inline' for styles.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
@@ -414,13 +415,15 @@ func (s *Service) handler(remote bool) http.Handler {
 
 type asset struct{ name, ctype string }
 
-func (s *Service) readBody(r *http.Request, remote bool) (any, error) {
+func (s *Service) readBody(r *http.Request, route string, remote bool) (any, error) {
 	if len(r.Header.Values("Content-Type")) != 1 || r.Header.Get("Content-Type") != "application/json" {
 		return nil, werr.Input("Expected JSON.")
 	}
 	limit := int64(26 * 1024 * 1024)
 	if remote {
 		limit = 4 * 1024 * 1024
+	} else if route == "/api/run" {
+		limit = 50 * 1024 * 1024
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil {
@@ -459,7 +462,7 @@ func (s *Service) route(r *http.Request, route string, remote bool) (int, any, e
 	q := r.URL.Query()
 	var data *jsv.Object
 	if r.Method == "POST" {
-		raw, err := s.readBody(r, remote)
+		raw, err := s.readBody(r, route, remote)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -486,6 +489,10 @@ func (s *Service) route(r *http.Request, route string, remote bool) (int, any, e
 			}
 			base, err := s.store.AgentConfig()
 			if err != nil {
+				if q.Get("engine") == "redis" && !q.Has("alias") {
+					// Let /api/run report and record the configuration error for targets.
+					return 200, []any{}, nil
+				}
 				return 0, nil, err
 			}
 			var entries []any
@@ -504,6 +511,9 @@ func (s *Service) route(r *http.Request, route string, remote bool) (int, any, e
 			for _, e := range entries {
 				c, _ := base.Config.Connections.Get(config.PropertyKey(e.(*jsv.Object).Get("connection")))
 				co, _ := c.(*jsv.Object)
+				if engine := q.Get("engine"); engine != "" && engine != co.Str("engine") {
+					continue
+				}
 				for _, f := range []string{"uri_env", "user_env", "password_env"} {
 					if k := co.Str(f); k != "" && !seen[k] {
 						seen[k] = true
@@ -697,8 +707,10 @@ func (s *Service) run(ctx context.Context, data *jsv.Object, remote bool) (int, 
 		return 0, nil, werr.Input("Unknown investigation command.")
 	}
 	stdinV, hasStdin := data.Get("stdin")
+	filesV, hasFiles := data.Get("files")
+	files, _ := filesV.(*jsv.Object)
 	envV, hasEnv := data.Get("env")
-	if remote && !(args[0] == "doctor" && len(args) == 2 && !hasStdin && !hasEnv) {
+	if remote && !(args[0] == "doctor" && len(args) == 2 && !strings.HasPrefix(args[1], "-") && !hasStdin && !hasEnv && !hasFiles) {
 		return 0, nil, werr.New("FORBIDDEN", "Only connection tests are available from other computers.")
 	}
 	getConfig := func() (*config.Base, error) {
@@ -717,14 +729,21 @@ func (s *Service) run(ctx context.Context, data *jsv.Object, remote bool) (int, 
 				}
 			}
 		}
+		if args[0] == "targets" {
+			v, _ := data.Get("redis_indexes")
+			base.RedisIndexes, _ = v.(*jsv.Object)
+		}
 		return base, nil
 	}
-	inputText := func(name string) (string, error) {
+	inputText := func(flag, name string) (string, error) {
 		if name == "-" {
 			if str, ok := stdinV.(string); ok {
 				return str, nil
 			}
 			return "", nil
+		}
+		if value, ok := files.Get(flag); ok {
+			return suppliedInput(value)
 		}
 		return input.ReadText(name, nil)
 	}
@@ -733,4 +752,19 @@ func (s *Service) run(ctx context.Context, data *jsv.Object, remote bool) (int, 
 		return 0, nil, err
 	}
 	return 200, env, nil
+}
+
+func suppliedInput(value any) (string, error) {
+	raw, ok := value.(string)
+	if !ok {
+		return "", input.ErrFile
+	}
+	if len(raw) > base64.StdEncoding.EncodedLen(input.MaxInput+1) {
+		return "", input.ErrTooLarge
+	}
+	data, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil {
+		return "", input.ErrFile
+	}
+	return input.Text(data)
 }

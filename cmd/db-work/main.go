@@ -1,4 +1,4 @@
-// Command db-work is a read-only MongoDB and PostgreSQL investigation CLI for AI agents.
+// Command db-work is a read-only MongoDB, PostgreSQL, Redis and Valkey investigation CLI for AI agents.
 package main
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/KingPin-1/db-work/internal/engine"
 )
 
-// version is set by the release build: -ldflags "-X main.version=3.0.0".
+// version overrides the VERSION file when a build sets it: -ldflags "-X main.version=X.Y.Z".
 var version string
 
 func main() {

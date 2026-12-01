@@ -11,12 +11,14 @@ import (
 // Result is one command's rows and metadata before budgets are applied.
 type Result struct {
 	// Rows hold jsv values; Mongo runners may also return MongoDoc rows.
-	Rows     []any
-	Pagesize *int
-	PageNo   *int
-	Meta     *jsv.Object
-	Warnings []string
-	Next     []string
+	Rows         []any
+	Pagesize     *int
+	PageNo       *int
+	Meta         *jsv.Object
+	Warnings     []string
+	Next         []string
+	RedisDB      string
+	NextPosition func(emitted int) (position *jsv.Object, more bool)
 }
 
 // MongoDoc is a server document converted to canonical Extended JSON when the envelope is built,
@@ -42,6 +44,7 @@ type Options struct {
 	Pagesize   *float64
 	PageNo     *float64
 	MaxText    int
+	RedisDB    string
 }
 
 func Int(n int) *int { return &n }

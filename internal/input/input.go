@@ -14,6 +14,11 @@ import (
 
 const MaxInput = 4 * 1024 * 1024
 
+var (
+	ErrFile     = werr.New("INPUT_FILE", "Cannot read input file. Check the path and permissions.")
+	ErrTooLarge = werr.Input("Input exceeds 4 MiB.")
+)
+
 // MaxTimeMS is the Mongo per-operation deadline, also reported as meta.query_timeout_ms.
 const MaxTimeMS = 10000
 
@@ -104,8 +109,16 @@ func StripBOM(s string) string { return strings.TrimPrefix(s, "\uFEFF") }
 
 // ReadText reads a request file, or stdin for "-", up to 4 MiB.
 func ReadText(file string, stdin io.Reader) (string, error) {
+	data, err := ReadBytes(file, stdin)
+	if err != nil {
+		return "", err
+	}
+	return Text(data)
+}
+
+func ReadBytes(file string, stdin io.Reader) ([]byte, error) {
 	if file == "" {
-		return "", werr.Input("Provide --file PATH (or - for stdin).")
+		return nil, werr.Input("Provide --file PATH (or - for stdin).")
 	}
 	var data []byte
 	var err error
@@ -119,10 +132,14 @@ func ReadText(file string, stdin io.Reader) (string, error) {
 		}
 	}
 	if err != nil {
-		return "", werr.New("INPUT_FILE", "Cannot read input file. Check the path and permissions.")
+		return nil, ErrFile
 	}
+	return data, nil
+}
+
+func Text(data []byte) (string, error) {
 	if len(data) > MaxInput {
-		return "", werr.Input("Input exceeds 4 MiB.")
+		return "", ErrTooLarge
 	}
 	return StripBOM(DecodeText(data)), nil
 }

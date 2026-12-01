@@ -1,6 +1,6 @@
 """Upgrade test for the Linux zip: install 2.0.1 into a throwaway HOME, use it, upgrade to v3 over the
 running 2.0.1 service, check targets and history survived, replace a leftover 2.0.1 service, then
-uninstall. Usage: python3 scripts/release_test.py dist/db-work-3.0.0-linux-x64.zip [db-work-2.0.1.zip]"""
+uninstall. Usage: python3 scripts/release_test.py dist/db-work-VERSION-linux-x64.zip [db-work-2.0.1.zip]"""
 import json
 import os
 import pathlib
@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 import zipfile
+
+version = (pathlib.Path(__file__).resolve().parent.parent / "VERSION").read_text().strip()
 
 new_zip = pathlib.Path(sys.argv[1]).resolve()
 old_zip = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "/home/athar/Projects/db-work/dist/db-work-2.0.1-linux-windows-x64.zip").resolve()
@@ -67,15 +69,15 @@ with tempfile.TemporaryDirectory(prefix="db work release ") as temp:
         assert command("doctor", "release")["error"]["code"] == "CONNECTION_FAILED"
 
         out = run("bash", base / "new/db-work/install.sh")
-        assert "Installed db-work 3.0.0" in out, out
+        assert f"Installed db-work {version}" in out, out
         after = command("status")["rows"][0]
-        assert after["version"] == "3.0.0" and after["pid"] != first["pid"], (first, after)
+        assert after["version"] == version and after["pid"] != first["pid"], (first, after)
         root = home / "share/db-work"
         assert (root / "current/run").resolve() == (root / "current/db-work").resolve()
         assert len([p for p in root.iterdir() if p.name.startswith("release.")]) == 1, "the 2.0.1 release folder should be gone"
         assert command("history")["rows"][0]["stats"]["calls"] == 2
         assert [t["alias"] for t in command("targets")["rows"]] == ["release"]
-        assert command("version")["rows"][0]["version"] == "3.0.0"
+        assert command("version")["rows"][0]["version"] == version
         view = command("doctor", "release")
         assert view["error"]["code"] == "CONNECTION_FAILED", view
         assert command("remote", "status")["rows"][0]["enabled"] is False
@@ -94,7 +96,7 @@ with tempfile.TemporaryDirectory(prefix="db work release ") as temp:
             except OSError:
                 continue
         replaced = command("status")["rows"][0]
-        assert replaced["version"] == "3.0.0", replaced
+        assert replaced["version"] == version, replaced
         command("stop")
         assert command("status")["ok"]
     finally:

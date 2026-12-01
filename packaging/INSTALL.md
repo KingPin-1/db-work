@@ -2,7 +2,7 @@
 
 **Agents:** follow [AGENTS.md](AGENTS.md). It has the exact steps and checks for Linux and Windows.
 
-Extract the ZIP for your system to a local directory: `db-work-3.0.0-linux-x64.zip` for Linux x86-64, `db-work-3.0.0-windows-x64.zip` for Windows x64. The program is a single file. Installing needs no network access or administrator rights.
+Extract the ZIP for your system to a local directory: `db-work-{{VERSION}}-linux-x64.zip` for Linux x86-64, `db-work-{{VERSION}}-windows-x64.zip` for Windows x64. The program is a single file. Installing needs no network access or administrator rights.
 
 ## 1. Remove an older version
 
@@ -45,14 +45,14 @@ case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo 'export PATH="$HOME/.local/
 source ~/.bashrc          # zsh: use ~/.zshrc in both lines
 hash -r
 command -v db-work        # should print /home/<you>/.local/bin/db-work
-db-work version           # should print 3.0.0
+db-work version           # should print {{VERSION}}
 ```
 
 **Windows.** The launcher is `%LOCALAPPDATA%\db-work\bin\db-work.cmd`, and the installer adds its folder to your user PATH. Open a new terminal, or refresh the current PowerShell window:
 ```powershell
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
 Get-Command db-work       # should show ...\AppData\Local\db-work\bin\db-work.cmd
-db-work version           # should print 3.0.0
+db-work version           # should print {{VERSION}}
 ```
 Terminals inside VS Code and other editors keep the old PATH until you restart the editor.
 

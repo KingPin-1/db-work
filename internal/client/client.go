@@ -5,6 +5,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 	"github.com/KingPin-1/db-work/internal/input"
 	"github.com/KingPin-1/db-work/internal/jsv"
 	"github.com/KingPin-1/db-work/internal/netx"
+	"github.com/KingPin-1/db-work/internal/redisuri"
 	"github.com/KingPin-1/db-work/internal/result"
 	"github.com/KingPin-1/db-work/internal/service"
 	"github.com/KingPin-1/db-work/internal/werr"
@@ -97,7 +99,7 @@ func (c *client) run(command string, argv []string, asJSON, help bool) (*jsv.Obj
 		return engine.ResultEnvelope(command, nil, &result.Result{Rows: rows}, 0, 0), false
 	}
 	if slices.Contains([]string{"guide", "help", "setup", "version", "--help", "--version"}, command) || help {
-		env := engine.Execute(context.Background(), argv, nil, func(name string) (string, error) { return input.ReadText(name, c.stdin) }, true)
+		env := engine.Execute(context.Background(), argv, nil, func(_, name string) (string, error) { return input.ReadText(name, c.stdin) }, true)
 		cmd, _ := env.Get("command")
 		if ok, _ := env.Get("ok"); ok == true && !asJSON && !help && (cmd == "guide" || cmd == "help" || cmd == "version") {
 			rows, _ := env.Get("rows")
@@ -123,18 +125,9 @@ func (c *client) investigate(argv []string) (*jsv.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	sent := append([]string{}, argv...)
-	for _, flag := range []string{"file", "params-file"} {
-		if v, ok := args.Flags[flag]; ok && v != "" && v != "-" {
-			if i := slices.Index(sent, "--"+flag); i >= 0 && i+1 < len(sent) {
-				abs, _ := filepath.Abs(v)
-				sent[i+1] = abs
-			}
-		}
-	}
 	var stdin any
-	for _, v := range args.Flags {
-		if v == "-" {
+	for name, value := range args.Flags {
+		if name != "db" && value == "-" {
 			text, err := input.ReadText("-", c.stdin)
 			if err != nil {
 				return nil, err
@@ -143,22 +136,53 @@ func (c *client) investigate(argv []string) (*jsv.Object, error) {
 			break
 		}
 	}
+	sent := append([]string{}, argv...)
+	files := jsv.NewObject()
+	for i, arg := range argv {
+		if arg != "--file" && arg != "--params-file" {
+			continue
+		}
+		flag := arg[2:]
+		name := args.Flags[flag]
+		if name == "" || name == "-" {
+			continue
+		}
+		abs, _ := filepath.Abs(name)
+		sent[i+1] = abs
+		info, err := os.Stat(name)
+		if err != nil || info.Mode().IsRegular() {
+			continue
+		}
+		data, err := input.ReadBytes(name, nil)
+		if err != nil {
+			files.Set(flag, nil)
+		} else {
+			files.Set(flag, base64.StdEncoding.EncodeToString(data))
+		}
+	}
 	if _, err := c.ready(); err != nil {
 		return nil, err
 	}
-	alias := ""
-	if len(args.Positions) > 0 {
-		alias = args.Positions[0]
-	}
-	env, err := c.requestEnvironment(alias, alias != "", nil)
-	if err != nil {
-		return nil, err
-	}
 	body := jsv.Obj("args", strsAny(sent))
+	if args.Command == "targets" {
+		indexes, err := c.redisIndexes()
+		if err != nil {
+			return nil, err
+		}
+		body.Set("redis_indexes", indexes).Set("env", jsv.NewObject())
+	} else {
+		env, err := c.requestEnvironment(aliasKeyQuery(args.Positions[0]), nil)
+		if err != nil {
+			return nil, err
+		}
+		body.Set("env", env)
+	}
 	if stdin != nil {
 		body.Set("stdin", stdin)
 	}
-	body.Set("env", env)
+	if len(files.Keys()) > 0 {
+		body.Set("files", files)
+	}
 	out, err := c.api("/api/run", body)
 	if err != nil {
 		// The service may have begun its idle stop just as this command arrived: wait, restart, retry once.
@@ -381,10 +405,10 @@ func (c *client) openBrowser() {
 
 // requestEnvironment sends the caller's values for the target's credential keys, so shell-only
 // credentials work and an empty shell value still wins over .env.
-func (c *client) requestEnvironment(alias string, hasAlias bool, extra any) (*jsv.Object, error) {
+func (c *client) requestEnvironment(query string, extra any) (*jsv.Object, error) {
 	var keys []any
-	if hasAlias {
-		out, err := c.api("/api/keys?alias="+encodeURIComponent(alias), nil)
+	if query != "" {
+		out, err := c.api("/api/keys"+query, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -401,6 +425,41 @@ func (c *client) requestEnvironment(alias string, hasAlias bool, extra any) (*js
 		}
 	}
 	return env, nil
+}
+
+// redisIndexes sends only URI path indexes. An omitted key allows the service's .env fallback.
+func (c *client) redisIndexes() (*jsv.Object, error) {
+	indexes := jsv.NewObject()
+	out, err := c.api("/api/keys?engine=redis", nil)
+	if err != nil {
+		return nil, err
+	}
+	keys, _ := out.([]any)
+	for _, key := range keys {
+		name := config.PropertyKey(key, true)
+		raw, ok := os.LookupEnv(name)
+		if !ok {
+			continue
+		}
+		if raw == "" {
+			indexes.Set(name, nil)
+			continue
+		}
+		ep, err := redisuri.Parse(raw)
+		if err != nil {
+			indexes.Set(name, "invalid")
+			continue
+		}
+		indexes.Set(name, ep.PathDB)
+	}
+	return indexes, nil
+}
+
+func aliasKeyQuery(alias string) string {
+	if alias == "" {
+		return ""
+	}
+	return "?alias=" + encodeURIComponent(alias)
 }
 
 func encodeURIComponent(s string) string {
@@ -462,8 +521,11 @@ func (c *client) serviceCommand(command string, argv []string, asJSON bool) ([]a
 		}
 		aliasV, _ := in.Get("alias")
 		uriEnv, _ := in.Get("uri_env")
-		hasAlias := aliasV != nil && aliasV != "" && aliasV != false && aliasV != 0.0
-		env, err := c.requestEnvironment(config.PropertyKey(aliasV, true), hasAlias, uriEnv)
+		query := ""
+		if aliasV != nil && aliasV != "" && aliasV != false && aliasV != 0.0 {
+			query = aliasKeyQuery(config.PropertyKey(aliasV, true))
+		}
+		env, err := c.requestEnvironment(query, uriEnv)
 		if err != nil {
 			return nil, false, err
 		}

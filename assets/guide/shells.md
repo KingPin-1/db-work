@@ -23,4 +23,6 @@ db-work sql "example:postgres" --file query.sql --params-file params.json --json
 set "DB_WORK_HOME=C:\private\db-work"
 ```
 
+For Redis or Valkey, save `{"key":"session:1234","type":"string","length":1024}` in `read.json` and run `db-work read cache:beta --file read.json --json` in any shell. Use a key file for inspect and count when a key is binary, empty, shell-sensitive or starts with a dash.
+
 Create JSON/SQL in an editor rather than shell interpolation. In PowerShell single-quoted here-strings preserve literal $operators/$1 if file creation is needed. JSON params must be an array; encode precision-sensitive numeric values as strings and cast explicitly in SQL.

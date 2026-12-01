@@ -4,7 +4,7 @@
 # @openai/codex uses). The name comes from npm/NAME.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${VERSION:-3.0.0}
+version=${VERSION:-$(tr -d '[:space:]' < VERSION)}
 name=$(tr -d '[:space:]' < npm/NAME)
 out="$PWD/dist/npm"
 stage=$(mktemp -d)
@@ -41,7 +41,7 @@ cat > "$dir/package.json" <<JSON
 {
   "name": "$name",
   "version": "$version",
-  "description": "Read-only MongoDB and PostgreSQL investigation CLI for AI agents, with a local dashboard.",
+  "description": "Read-only MongoDB, PostgreSQL, Redis and Valkey investigation CLI for AI agents, with a local dashboard.",
   "license": "MIT",
   "keywords": ["mongodb", "postgresql", "read-only", "cli", "ai-agents", "llm", "database"],
   "bin": { "db-work": "bin/db-work.js" },

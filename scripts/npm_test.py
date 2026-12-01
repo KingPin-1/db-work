@@ -12,7 +12,7 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
 name = (root / "npm/NAME").read_text().strip()
-version = "3.0.0"
+version = (root / "VERSION").read_text().strip()
 file = name.lstrip("@").replace("/", "-")
 main_tgz = root / f"dist/npm/{file}-{version}.tgz"
 linux_tgz = root / f"dist/npm/{file}-{version}-linux-x64.tgz"

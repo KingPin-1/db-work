@@ -4,9 +4,10 @@ package blackbox
 
 import (
 	"context"
-	"net/http"
+	"encoding/base64"
 	"encoding/json"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -388,10 +389,7 @@ func TestTargetsImportExportDisable(t *testing.T) {
 // TestInterruptedRun kills the service while a command waits on a server that never answers.
 func TestInterruptedRun(t *testing.T) {
 	t.Parallel()
-	stub, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	stub := listenTestPort(t)
 	defer stub.Close()
 	conns := make(chan net.Conn, 4)
 	go func() {
@@ -522,4 +520,35 @@ func TestStoreCompat(t *testing.T) {
 		t.Fatalf("history calls across builds: %v", calls)
 	}
 	h.runWith(peer, "stop").mustOK()
+}
+
+func TestRunSuppliedFileLimit(t *testing.T) {
+	if !isV3 {
+		t.Skip("caller-supplied files require v3")
+	}
+	t.Parallel()
+	h := newHome(t, withEnv("BB_PG="+deadPG))
+	h.addTarget("pg", "postgres", "postgres", "BB_PG")
+	for _, tc := range []struct {
+		name string
+		file []byte
+		want string
+	}{
+		{"raw oversized", []byte(strings.Repeat(" ", (4<<20)+1)), "Input exceeds 4 MiB."},
+		{"raw exactly at limit", []byte(strings.Repeat(" ", 4<<20)), "SQL file is empty."},
+		{"UTF-16 oversized", append(utf16le("\ufeff"+strings.Repeat(" ", (4<<20)/2-1)), 0), "Input exceeds 4 MiB."},
+		{"UTF-16 exactly at limit", utf16le("\ufeff" + strings.Repeat(" ", (4<<20)/2-1)), "SQL file is empty."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply := h.post("/api/run", map[string]any{
+				"args":  []string{"sql", "pg", "--file", "query.sql"},
+				"files": map[string]any{"file": base64.StdEncoding.EncodeToString(tc.file)},
+				"env":   map[string]any{"BB_PG": deadPG},
+			})
+			got := errOf(reply.body)
+			if reply.status != 200 || got["code"] != "INVALID_INPUT" || got["message"] != tc.want {
+				t.Fatalf("status %d, error %v", reply.status, got)
+			}
+		})
+	}
 }

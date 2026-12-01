@@ -13,9 +13,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/x/mongo/driver"
 	"go.mongodb.org/mongo-driver/v2/x/mongo/driver/topology"
 
-	dbmongo "github.com/KingPin-1/db-work/internal/mongo"
 	"github.com/KingPin-1/db-work/internal/jsv"
+	dbmongo "github.com/KingPin-1/db-work/internal/mongo"
 	"github.com/KingPin-1/db-work/internal/netx"
+	"github.com/KingPin-1/db-work/internal/redis"
 	"github.com/KingPin-1/db-work/internal/result"
 	"github.com/KingPin-1/db-work/internal/werr"
 )
@@ -75,6 +76,10 @@ func errno(err error) string {
 }
 
 func classify(err error) classified {
+	var redisFailure *redis.Failure
+	if errors.As(err, &redisFailure) {
+		return classified{code: redisFailure.Code, message: redisFailure.Error(), class: "Error"}
+	}
 	var we *werr.Error
 	if errors.As(err, &we) {
 		return classified{code: we.Code, message: we.Message, driverCode: we.Code, class: "Error"}
@@ -168,6 +173,13 @@ func categorize(c classified) classified {
 func detail(err error, c classified) *jsv.Object {
 	var ce *result.CallerError
 	if !errors.As(err, &ce) || c.code != "DATABASE_ERROR" {
+		return nil
+	}
+	var redisFailure *redis.Failure
+	if errors.As(ce.Err, &redisFailure) {
+		if redisFailure.Reason == "wrongtype" {
+			return jsv.Obj("message", "The key has a different type than the requested read.")
+		}
 		return nil
 	}
 	var pe *pgconn.PgError

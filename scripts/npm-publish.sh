@@ -3,7 +3,7 @@
 # go first under their own tags, so `latest` only ever points at the main package.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${VERSION:-3.0.0}
+version=${VERSION:-$(tr -d '[:space:]' < VERSION)}
 name=$(tr -d '[:space:]' < npm/NAME)
 file=$(echo "$name" | sed 's/^@//; s|/|-|')
 for platform in linux-x64 win32-x64; do

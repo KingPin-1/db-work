@@ -15,6 +15,7 @@ import (
 
 	"github.com/KingPin-1/db-work/internal/input"
 	"github.com/KingPin-1/db-work/internal/jsv"
+	"github.com/KingPin-1/db-work/internal/redisuri"
 	"github.com/KingPin-1/db-work/internal/werr"
 )
 
@@ -185,6 +186,12 @@ func Validate(v any) (*Config, error) {
 		if name == "" {
 			return nil, cfgErr("Connection names cannot be empty.")
 		}
+		if entry, ok := entryV.(*jsv.Object); ok && entry.Str("engine") == "redis" {
+			if err := input.KeysOnly(entry, []string{"engine", "uri_env"}, "connection"); err != nil || !envKey.MatchString(entry.Str("uri_env")) {
+				return nil, cfgErr("Redis connections require only engine and a valid uri_env.")
+			}
+			continue
+		}
 		if err := input.KeysOnly(entryV, []string{"engine", "uri_env", "host", "port", "user_env", "password_env", "ssl"}, "connection"); err != nil {
 			return nil, err
 		}
@@ -247,16 +254,28 @@ func Validate(v any) (*Config, error) {
 	}
 	for _, alias := range jsv.JSOrder(to.Keys()) {
 		entryV, _ := to.Get(alias)
+		e, _ := entryV.(*jsv.Object)
+		conn, hasConn := e.Get("connection")
+		connection, exists := co.Get(PropertyKey(conn, hasConn))
+		connEntry, _ := connection.(*jsv.Object)
+		isRedis := connEntry.Str("engine") == "redis"
 		if err := input.KeysOnly(entryV, []string{"connection", "database", "environment", "shared_with", "notes"}, "target"); err != nil {
+			if isRedis {
+				return nil, cfgErr("Redis targets allow only connection, database, environment, shared_with and notes.")
+			}
 			return nil, err
 		}
-		e := entryV.(*jsv.Object)
-		conn, hasConn := e.Get("connection")
-		if alias == "" || !co.Has(PropertyKey(conn, hasConn)) {
+		if alias == "" || !exists {
 			return nil, cfgErr("Target references an unknown connection.")
 		}
-		db, _ := e.Get("database")
-		if s, ok := db.(string); !ok || s == "" || strings.ContainsRune(s, 0) {
+		if isRedis {
+			if _, ok := conn.(string); !ok {
+				return nil, cfgErr("Redis targets require an exact connection name.")
+			}
+			if _, ok := redisuri.DBIndex(e.Str("database")); e.Has("database") && !ok {
+				return nil, cfgErr(redisuri.IndexMessage)
+			}
+		} else if s := e.Str("database"); s == "" || strings.ContainsRune(s, 0) {
 			return nil, cfgErr("Target requires an exact database name.")
 		}
 		switch env, _ := e.Get("environment"); env {
@@ -287,8 +306,9 @@ func Validate(v any) (*Config, error) {
 
 // Base is a loaded configuration plus the private .env values (and URIs saved in the dashboard).
 type Base struct {
-	Config *Config
-	Env    *Env
+	Config       *Config
+	Env          *Env
+	RedisIndexes *jsv.Object
 }
 
 // Env resolves credentials: the caller's environment first when it was sent, else the service
@@ -375,7 +395,11 @@ func (t *Target) Object() *jsv.Object {
 	for i, s := range t.SharedWith {
 		shared[i] = s
 	}
-	return jsv.Obj("alias", t.Alias, "engine", t.Engine, "database", t.Database, "environment", t.Environment, "shared_with", shared)
+	var database any = t.Database
+	if t.Engine == "redis" && t.Database == "" {
+		database = nil
+	}
+	return jsv.Obj("alias", t.Alias, "engine", t.Engine, "database", database, "environment", t.Environment, "shared_with", shared)
 }
 
 // Connection is a validated connection entry.

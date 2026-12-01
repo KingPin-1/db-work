@@ -3,11 +3,15 @@
 package blackbox
 
 import (
+	"net"
 	"os"
-	"strconv"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	dbwork "github.com/KingPin-1/db-work"
 )
 
 const helpTail = "\nAll commands support --help and --json. Input files may be - for stdin (only one stdin file per invocation). Run db-work guide for the workflow."
@@ -30,7 +34,9 @@ func TestUsageErrors(t *testing.T) {
 		{[]string{"count", "a", "b", "--params-file", "x"}, "USAGE", "Unsupported or repeated command flag. Use --help."},
 		{[]string{"sql", "a", "--file"}, "USAGE", "Flag requires a value."},
 		{[]string{"sql", "a", "--pagesize", "--page_no", "1"}, "USAGE", "Flag requires a value."},
-		{[]string{"guide", "nope"}, "USAGE", "Unknown guide topic. Use setup, mongo, postgres, output, safety, recipes, shells, starter or agents."},
+		{[]string{"guide", "nope"}, "USAGE", expect( // differs:13
+			"Unknown guide topic. Use setup, mongo, postgres, output, safety, recipes, shells, starter or agents.",
+			"Unknown guide topic. Use setup, mongo, postgres, redis, output, safety, recipes, shells, starter or agents.")},
 	}
 	for _, c := range cases {
 		t.Run(strings.Join(c.args, "_"), func(t *testing.T) {
@@ -60,7 +66,7 @@ func TestHelp(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
 	investigation := map[string]string{
-		"guide":     "guide [setup|mongo|postgres|output|safety|recipes|shells|starter|agents]",
+		"guide":     expect("guide [setup|mongo|postgres|output|safety|recipes|shells|starter|agents]", "guide [setup|mongo|postgres|redis|output|safety|recipes|shells|starter|agents]"),
 		"help":      "help [TOPIC]",
 		"version":   "version",
 		"setup":     "setup [--template PATH]",
@@ -73,6 +79,13 @@ func TestHelp(t *testing.T) {
 		"count":     "count TARGET COLLECTION --file filter.json [--json]",
 		"sql":       expect("sql TARGET --file query.sql [--params-file params.json] [--pagesize 20] [--page_no 1] [--json]", "sql TARGET --file query.sql [--params-file params.json] [--pagesize 20] [--page_no 1] [--max-text N] [--json]"),
 		"explain":   "explain TARGET [COLLECTION] --file FILE [--params-file FILE] [--json]",
+	}
+	// differs:13
+	if isV3 {
+		investigation["list"] += "\ndb-work list TARGET [--file scan.json] [--db N] [--json]"
+		investigation["inspect"] += "\ndb-work inspect TARGET KEY [--db N] [--json]\ndb-work inspect TARGET --file key.json [--db N] [--json]"
+		investigation["count"] += "\ndb-work count TARGET [KEY] [--db N] [--json]\ndb-work count TARGET --file key.json [--db N] [--json]"
+		investigation["read"] = "read TARGET --file read.json [--db N] [--max-text N] [--json]"
 	}
 	for cmd, usage := range investigation {
 		r := h.run(cmd, "--help").mustOK()
@@ -119,13 +132,17 @@ func TestVersionAndGuide(t *testing.T) {
 	if r.code != 0 || r.stdout != binVer+"\n" {
 		t.Fatalf("version: %q", r.stdout)
 	}
-	if isV3 && binVer != "3.0.0" {
+	if isV3 && binVer != dbwork.Version() {
 		t.Fatalf("v3 version is %q", binVer)
 	}
 	if got := h.run("--version").mustOK().row(0)["version"]; got != binVer {
 		t.Fatalf("--version: %v", got)
 	}
-	for _, topic := range []string{"", "setup", "mongo", "postgres", "output", "safety", "recipes", "shells", "starter", "agents"} {
+	topics := []string{"", "setup", "mongo", "postgres", "output", "safety", "recipes", "shells", "starter", "agents"}
+	if isV3 { // differs:13
+		topics = append(topics, "redis")
+	}
+	for _, topic := range topics {
 		args := []string{"guide"}
 		if topic != "" {
 			args = append(args, topic)
@@ -239,7 +256,7 @@ func TestConfigRules(t *testing.T) {
 
 	for name, body := range map[string]string{
 		"not_json":   `{`,
-		"bad_engine": `{"version":1,"connections":{"x":{"engine":"redis","uri_env":"A"}},"targets":{}}`,
+		"bad_engine": `{"version":1,"connections":{"x":{"engine":"unknown","uri_env":"A"}},"targets":{}}`,
 		"bad_env":    `{"version":1,"connections":{"x":{"engine":"mongo","uri_env":"A"}},"targets":{"t":{"connection":"x","database":"d","environment":"staging","shared_with":[]}}}`,
 		"mongo_host": `{"version":1,"connections":{"x":{"engine":"mongo","uri_env":"A","host":"h"}},"targets":{}}`,
 		"bad_port":   `{"version":1,"connections":{"x":{"engine":"postgres","host":"h","port":70000,"user_env":"U","password_env":"P"}},"targets":{}}`,
@@ -263,6 +280,22 @@ func TestConfigRules(t *testing.T) {
 			h.run("targets").wantErr(want[0], want[1])
 		})
 	}
+}
+
+func TestConfigRedisDifference13(t *testing.T) {
+	t.Parallel()
+	t.Run("differs:13", func(t *testing.T) {
+		h := newHome(t)
+		writeFile(t, h.dir, "config.json", `{"version":1,"connections":{"cache":{"engine":"redis","uri_env":"BB_CACHE"}},"targets":{"cache:beta":{"connection":"cache","database":"3","environment":"beta","shared_with":[]}}}`)
+		r := h.run("targets")
+		if !isV3 {
+			r.wantErr("CONFIG_ERROR", "Unknown connection engine.")
+			return
+		}
+		if r.mustOK().rawField("rows") != `[{"alias":"cache:beta","engine":"redis","database":"3","environment":"beta","shared_with":[]}]` {
+			t.Fatalf("Redis target registration: %s", r.stdout)
+		}
+	})
 }
 
 func utf16le(s string) []byte {
@@ -350,4 +383,86 @@ func TestInputs(t *testing.T) {
 	h.run("sql", "pg", "--file", file("u16.sql", string(utf16le("\uFEFFSELECT 1")))).wantErr("CONNECTION_FAILED")
 	rel := h.runWith(runOpts{}, "sql", "pg", "--file", "bom.sql")
 	rel.wantErr("CONNECTION_FAILED")
+}
+
+func TestPGCallerInputFiles(t *testing.T) {
+	if !isV3 {
+		t.Skip("caller-side process substitution requires v3")
+	}
+	t.Parallel()
+	h := pgHome(t)
+	writeFile(t, h.dir, "params.json", "\ufeff[42]")
+	query := `SELECT $1::int AS answer`
+	got := h.runWith(runOpts{bin: "bash"}, "-c",
+		`exec "$1" sql pg --file <(printf '%s' "$2") --params-file params.json --json`,
+		"db-work-test", h.bin, query).mustOK()
+	if got.rawField("rows") != `[[42]]` {
+		t.Fatalf("unexpected SQL rows: %s", got.rawField("rows"))
+	}
+
+	if oldBin := os.Getenv("DB_WORK_OLD_SERVICE_BIN"); oldBin != "" {
+		pgURI, _ := requireFixtures(t)
+		old := newHome(t, withBin(oldBin), withEnv("BB_PG="+pgURI))
+		old.addTarget("pg", "postgres", "postgres", "BB_PG")
+		writeFile(t, old.dir, "query.sql", "SELECT 42")
+		r := old.runWith(runOpts{bin: h.bin}, "sql", "pg", "--file", "query.sql").mustOK()
+		if r.rawField("rows") != `[[42]]` {
+			t.Fatalf("unexpected old service SQL rows: %s", r.rawField("rows"))
+		}
+	}
+}
+
+func TestCallerInputPathOrder(t *testing.T) {
+	if !isV3 {
+		t.Skip("caller-side special-file reads require v3")
+	}
+	t.Parallel()
+	h := newHome(t, withEnv("BB_PG="+deadPG))
+	h.addTarget("pg", "postgres", "postgres", "BB_PG")
+
+	t.Run("maximum stdin and regular params", func(t *testing.T) {
+		writeFile(t, h.dir, "params.json", "[]"+strings.Repeat(" ", (4<<20)-2))
+		h.runWith(runOpts{stdin: strings.Repeat("\x00", 4<<20)}, "sql", "missing", "--file", "-", "--params-file", "params.json").
+			wantErr("UNKNOWN_TARGET")
+	})
+
+	t.Run("mixed input above the general local body limit", func(t *testing.T) {
+		h.runWith(runOpts{bin: "bash", stdin: strings.Repeat("\x00", 4<<20)}, "-c", `
+			exec "$1" sql missing --file - --params-file <(cat params.json) --json
+		`, "db-work-test", h.bin).wantErr("UNKNOWN_TARGET")
+	})
+
+	t.Run("maximum FIFOs in flag order", func(t *testing.T) {
+		query := "SELECT 1"
+		writeFile(t, h.dir, "query.sql", query+strings.Repeat(" ", (4<<20)-len(query)))
+		writeFile(t, h.dir, "params.json", "[]"+strings.Repeat(" ", (4<<20)-2))
+		h.runWith(runOpts{bin: "bash", timeout: 20 * time.Second}, "-c", `
+			mkfifo params.fifo query.fifo || exit
+			timeout 10 bash -c 'cat params.json >params.fifo && cat query.sql >query.fifo' >/dev/null 2>&1 &
+			exec "$1" sql pg --params-file params.fifo --file query.fifo --json
+		`, "db-work-test", h.bin).wantErr("CONNECTION_FAILED")
+	})
+
+	t.Run("stdin exceeds limit before service startup", func(t *testing.T) {
+		fresh := newHome(t)
+		fresh.runWith(runOpts{stdin: strings.Repeat(" ", (4<<20)+1)}, "sql", "pg", "--file", "-").
+			wantErr("INVALID_INPUT", "Input exceeds 4 MiB.")
+		conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(fresh.port)), time.Second)
+		if err == nil {
+			conn.Close()
+			t.Fatal("oversized stdin started the service")
+		}
+	})
+
+	t.Run("symlink parent", func(t *testing.T) {
+		if err := os.MkdirAll(filepath.Join(h.dir, "actual", "child"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("actual/child", filepath.Join(h.dir, "link")); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, h.dir, "query.sql", "SELECT 1")
+		writeFile(t, filepath.Join(h.dir, "actual"), "query.sql", "")
+		h.run("sql", "pg", "--file", "link/../query.sql").wantErr("CONNECTION_FAILED")
+	})
 }

@@ -79,6 +79,12 @@ func TestMongoReadsAndTypes(t *testing.T) {
 	t.Parallel()
 	h := mongoHome(t)
 	golden(t, "mongo_types", mongo(h, "find", "types", `{}`).mustOK().rawField("rows"))
+	if isV3 {
+		r := h.runWith(runOpts{bin: "bash"}, "-c",
+			`exec "$1" find mg types --file <(printf '%s' '{}') --json`,
+			"db-work-test", h.bin).mustOK()
+		golden(t, "mongo_types", r.rawField("rows"))
+	}
 	typed := `{"pipeline":[{"$limit":1},{"$project":{"_id":0,
 	 "t_int":{"$type":{"$literal":1}},"t_one_point_zero":{"$type":{"$literal":1.0}},"t_big":{"$type":{"$literal":3000000000}},
 	 "t_frac":{"$type":{"$literal":1.5}},"t_neg0":{"$type":{"$literal":-0}},"t_exp":{"$type":{"$literal":1e3}},"t_negexp":{"$type":{"$literal":25e-1}},
